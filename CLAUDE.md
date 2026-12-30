@@ -168,6 +168,7 @@ make lint                                 # ruff check + ruff format --check, sa
 make css                                  # (re)build static/css/app.css once with the pinned Tailwind CLI
 make backup                               # scripts/backup.sh: pg_dump + media/caddy_data archive + checksums
 make restore DATE=YYYYMMDD-HHMM           # scripts/restore.sh: restore a backup (stops app services first)
+scripts/nightly-backup.sh status          # nightly encrypted off-site backups (docs/runbook-backup.md)
 
 docker compose exec web python manage.py createsuperuser
 docker compose exec web python manage.py check --deploy

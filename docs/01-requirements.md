@@ -429,7 +429,7 @@ before launch.*
 | NFR-S10 | **Breach handling:** there is a documented procedure to notify the PDPO and affected organisations without delay. Logs contain enough detail to tell which organisation and which data were affected. |
 | NFR-S11 | **Audit log:** changes to users, roles, PINs, tasks (status/assignee/due), templates and settings record who, what and when. Owners can see the audit log. |
 | NFR-S12 | Photos are served only to logged-in users of the owning organisation. File URLs are not guessable and are checked on every request. |
-| NFR-S13 | Data stays on the host we deploy to (the LAN server for the MVP). The only outbound calls are to the SMS/WhatsApp provider (phone number + message text), if enabled the email provider (address + message text, F5.7), if enabled the off-site backup target (Q11), and — from users' browsers — Google Fonts (ADR-19). |
+| NFR-S13 | Data stays on the host we deploy to (the LAN server for the MVP). The only outbound calls are to the SMS/WhatsApp provider (phone number + message text), if enabled the email provider (address + message text, F5.7), if enabled the off-site backup target (encrypted, ADR-25) and its monitor (a ping with no data), and — from users' browsers — Google Fonts (ADR-19). |
 
 ### 6.4 Reliability, backups and operations
 | ID | Requirement |
@@ -512,7 +512,7 @@ these documents, it is marked.
 | Q8 | How long must photos be kept? Can photos show guests or customers, and should we give staff guidance? | Data protection and disk use. | 90 days. The privacy notice tells staff not to photograph people. |
 | Q9 | Is a CSV export of dashboard or task data needed? | Small feature, but not on the MVP list. | Out of scope. |
 | Q10 | Which UI languages at launch? | Translation effort and layout. | English only, prepared for translation. |
-| Q11 | Off-site backup: is an encrypted copy to cloud storage acceptable, or must all data stay on the premises? | Resilience against fire or theft vs data residency. | Local external disk only. Off-site is optional and off by default. |
+| Q11 | Off-site backup: is an encrypted copy to cloud storage acceptable, or must all data stay on the premises? | Resilience against fire or theft vs data residency. | **Answered 2026-12-30:** an encrypted copy on Backblaze B2 (ADR-25). Installs without it keep local copies only. |
 | Q12 | Local certificates (LAN mode only; a VPS uses a public certificate automatically, ADR-18): is installing a root certificate on every phone acceptable, or will we buy a domain and use a public certificate (DNS-01) that points to the LAN IP? | Onboarding friction for every staff device. | Caddy internal CA plus a guided install page. |
 | Q13 | Expected scale per install: number of organisations, staff per organisation, tasks and runs per day? | Hardware sizing and performance targets. | ≤ 20 organisations, ≤ 100 staff each, ≤ 5,000 tasks/runs per day in total. |
 | Q14 | Who runs the machine (the business, us, or a local IT partner), and who handles backups, updates and power (UPS)? | Operations runbook and support model. | Us or a partner, with a written runbook. |

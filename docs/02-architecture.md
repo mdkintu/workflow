@@ -36,10 +36,10 @@ flowchart LR
         DB[("PostgreSQL 16")]
         Redis[("Redis<br/>broker · cache · rate limits")]
         Media[/"media volume<br/>photos + thumbnails"/]
-        Backup["backup: pg_dump + tar<br/>rotation 7/4/6"]
+        Backup["backup: pg_dump + restic<br/>rotation 7/4/6"]
     end
 
-    Ext[("External disk<br/>backups")]
+    Ext[("Off-site storage<br/>encrypted backups")]
     AT["Africa's Talking<br/>SMS API (internet)"]
 
     Phone -- "HTTPS (LAN or internet)" --> Caddy
@@ -71,7 +71,7 @@ flowchart LR
 ├── Makefile                    # up, down, migrate, test, lint, shell, backup, restore, …
 ├── pyproject.toml              # deps, ruff, pytest config
 ├── .env.example
-├── scripts/                    # backup.sh, restore.sh
+├── scripts/                    # nightly-backup.sh, backup.sh, restore.sh
 ├── manage.py
 ├── workflow/                   # Django project: settings/{base,dev,prod}.py, urls, celery.py, wsgi
 ├── accounts/                   # User (phone + PIN), PinSetupToken, PIN auth backend, lockout
@@ -584,9 +584,7 @@ data — nothing relies on it.
     `docker-compose.yml`.
   - `workflow/settings/prod.py` reads everything through `django-environ` and **refuses to
     start** if a required variable is missing.
-- **Backups:** `scripts/backup.sh` (`make backup`) is run nightly by the host's cron or a
-  systemd timer. It could later move into a `backup` Compose service without changing the
-  script.
+- **Backups:** `scripts/nightly-backup.sh` is run by a systemd timer on the host (§10).
 - `restart: unless-stopped` on all services. The host has Docker enabled at boot. A LAN host
   should be on a **UPS** (power cuts are common).
 - **Minimum host:** 4 CPU cores, 8 GB RAM and an SSD, plus an external disk for backups on a
@@ -654,31 +652,29 @@ No code change and no image rebuild are needed.
 
 ---
 
-## 10. Backup and restore [ADR-13]
+## 10. Backup and restore [ADR-13, ADR-25]
 
-**Backup** (`scripts/backup.sh`, run nightly at 02:00 local by host cron or a systemd timer calling `make backup`; writes to `BACKUP_DIR`):
-1. `pg_dump -Fc` → `db-YYYYMMDD.dump`
-2. `tar` of the `media` volume and the `caddy_data` volume → `files-YYYYMMDD.tar.zst`
-3. Write a `SHA256SUMS` file and a small `manifest.json` (app version, migration head, sizes).
-4. Copy to `/backups/daily/`. On Sundays, also copy to `weekly/`; on the 1st of the month, to
-   `monthly/`. Prune to 7 / 4 / 6 copies.
-5. Record the result in `BackupRun` (shown on the health page). Alert the Owner/admin by SMS if
-   there has been no successful backup for more than 36 h.
-6. **Optional (Q11):** encrypt with `age` using a public key kept off-site, and push to off-site
-   storage.
+How to set it up, check it and restore: `docs/runbook-backup.md`.
 
-**Restore** (`scripts/restore.sh <date>`):
-1. Stop `web`, `worker` and `beat`.
-2. Check the checksums.
-3. `pg_restore --clean --if-exists` into `db`.
-4. Unpack media and Caddy data.
-5. Run `migrate` (for restoring onto a newer app version).
-6. Start the services and check `/healthz`.
+**Nightly** (`scripts/nightly-backup.sh backup`, at 02:00 Kampala time by a systemd timer; change it
+with `BACKUP_SCHEDULE` in `.env`):
+1. Stop and raise the alert if the database has no organisations.
+2. `pg_dump -Fc` into `BACKUP_DIR/nightly/`. These copies stay on the server for 7 days.
+3. If off-site storage is set up: restic encrypts the dump and the `media` volume, sends what
+   changed, and thins the backups out to 7 daily, 4 weekly and 6 monthly.
+4. Once a month: restore the newest backup into a throwaway Postgres container with no network,
+   then check the rows and that every photo is there.
+5. Ping the outside monitor: started, finished or failed. It also alerts when no ping arrives.
 
-**Drill:** once a month, restore the latest backup into a throwaway Compose project
-(`-p workflow-restore-test`), run a smoke test script (log in as a seeded test account, count
-the rows) and log the result. The steps are written up in `docs/runbook-backup.md` (produced
-during build).
+**Restore** (`scripts/nightly-backup.sh restore [ID]`): load the backup into a second database, put
+the photos back, stop `web`, `worker` and `beat`, swap the database names, and start them again.
+`web` runs any newer migrations as it starts. The old database is kept.
+
+**By hand** (`make backup`, `scripts/backup.sh`): one dated folder with the database, media and
+Caddy data (the LAN certificate authority) and their checksums, for moving a LAN install or copying
+to an external disk. `make restore DATE=…` puts it back.
+
+Not built yet: the time of the last backup on the admin health page (NFR-R4, NFR-R7).
 
 Phones act as a partial extra backup: changes still in a phone's outbox are re-sent after a
 restore, and idempotent mutation IDs make that safe.

@@ -251,7 +251,7 @@ is lost, every device has to reinstall it. **ADR-18 makes the TLS mode an env se
 choice.
 
 ## ADR-13 — Nightly pg_dump + media archive to an external disk
-**Status:** Accepted (off-site copy Proposed, Q11)
+**Status:** Accepted. The off-site copy, the rotation and the drill are in ADR-25.
 **Context:** One machine, no DBA, RPO 24 h / RTO 4 h are acceptable.
 **Decision:**
 - A nightly `pg_dump -Fc` plus a zstd tar of media and the Caddy data, with checksums and a
@@ -516,3 +516,37 @@ low-end phones and costly data.
 stored tokens and upkeep, for staff who would rarely use them.
 **Consequences:** §7 of the requirements now lists these as the only exceptions. Email addresses
 and message text go to the email provider when it is enabled (NFR-S13).
+
+---
+
+## ADR-25 — Nightly encrypted off-site backups with restic
+**Status:** Accepted (2026-12-30). Answers Q11: the owner chose an encrypted copy on Backblaze B2.
+**Context:** The VPS install was removed in October 2026 with no backup of it anywhere. A copy on
+the same server doesn't survive that, and nobody would have noticed that backups had stopped.
+**Decision:** `scripts/nightly-backup.sh`, run by a systemd timer.
+- **restic** (pinned, run from its Docker image) encrypts the database and photos on the server and
+  sends only what changed. It talks to any S3-compatible storage; we use Backblaze B2 that way
+  because restic's documentation recommends it over the B2 API.
+- It keeps 7 daily, 4 weekly and 6 monthly backups (NFR-R2). Plain database copies also stay on the
+  server for 7 days, for quick fixes.
+- It **refuses to back up a database with no organisations**, so a wiped server can't push the good
+  backups out.
+- Once a month it restores the newest backup into a throwaway database and checks it. This is the
+  drill from ADR-13.
+- An **outside monitor** (Healthchecks.io) is pinged at the start, on success and on failure, with
+  no data. An alert sent by the server itself can't report that the server is gone.
+- A restore loads the backup beside the live database and swaps the names, so it can be undone.
+- Storage keys and the backup password are in `.env.backup`, not `.env`, because the app's
+  containers receive everything in `.env`.
+
+**Alternatives:**
+- `age` plus dated archives (the plan in ADR-13): sends every photo again every night, and the
+  rotation and checks would be ours to write.
+- Provider snapshots only: same provider and account as the server, and no way to restore part of
+  it.
+
+**Consequences:** One new tool, but nothing new inside the app. The backup password must be saved
+off the server, or the backups can't be opened. The key on the server can delete backups, so
+someone who takes over the server could too; Object Lock would prevent that and isn't set up.
+`scripts/backup.sh` stays for moving a LAN install, because it also saves the LAN certificate
+authority. The last backup's time isn't shown in the app yet (NFR-R4, NFR-R7).
