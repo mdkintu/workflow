@@ -370,10 +370,18 @@ ENV
 
 # --- timer ---
 
-schedule() {
+when_to_run() {
   local when
   when="$(setting .env BACKUP_SCHEDULE)"
-  when="${when:-*-*-* 02:00:00 Africa/Kampala}"
+  printf '%s\n' "${when:-*-*-* 02:00:00 Africa/Kampala}"
+}
+
+# timer_time UNIT PROPERTY: in the time zone the schedule is written in, not the server's.
+timer_time() {
+  TZ="$(when_to_run | sed -n 's|.* \([A-Za-z_]*/[A-Za-z_/]*\)$|\1|p')" systemctl show "$1" -P "$2"
+}
+
+schedule() {
   if [ "$(id -u)" -ne 0 ] || ! command -v systemctl >/dev/null; then
     say "The nightly timer was NOT turned on: it needs root and systemd."
     return 0
@@ -397,7 +405,7 @@ UNIT
 Description=WorkFlow nightly backup
 
 [Timer]
-OnCalendar=$when
+OnCalendar=$(when_to_run)
 RandomizedDelaySec=10min
 Persistent=true
 
@@ -407,13 +415,13 @@ UNIT
   chmod 644 /etc/systemd/system/workflow-backup.{service,timer}
   systemctl daemon-reload
   systemctl enable --quiet --now workflow-backup.timer
-  say "Nightly timer on. Next run: $(systemctl show workflow-backup.timer -P NextElapseUSecRealtime)"
+  say "Nightly timer on. Next run: $(timer_time workflow-backup.timer NextElapseUSecRealtime)"
 }
 
 status() {
   if command -v systemctl >/dev/null && systemctl is-enabled --quiet workflow-backup.timer 2>/dev/null; then
-    say "Next run: $(systemctl show workflow-backup.timer -P NextElapseUSecRealtime)"
-    say "Last nightly run: $(systemctl show workflow-backup.service -P Result) $(systemctl show workflow-backup.service -P ExecMainExitTimestamp)"
+    say "Next run: $(timer_time workflow-backup.timer NextElapseUSecRealtime)"
+    say "Last nightly run: $(systemctl show workflow-backup.service -P Result) $(timer_time workflow-backup.service ExecMainExitTimestamp)"
   else
     say "The nightly timer is off"
   fi
