@@ -4,7 +4,7 @@
 - **Live:** https://workflow.tergym.com, reinstalled on 2026-12-30. One owner account, no demo data.
 - **Done:** the six MVP features (Auth, Tasks, Recurring checklists, Manager dashboard,
   Notifications, Offline PWA + sync), the redesign, self-tasks, and the nightly backup script.
-- **Checks:** 461 tests and the 2 end-to-end tests pass. ruff is clean, no migrations are missing.
+- **Checks:** 463 tests and the 2 end-to-end tests pass. ruff is clean, no migrations are missing.
 - **The big gap:** SMS is still in test mode, so new staff can't receive their PIN codes.
 
 ## Redesign (2026-09-29, after Feature 6)
@@ -60,9 +60,11 @@
   backup of it existed. A second DNS record was also sending visitors to the Namecheap hosting.
 
 ## What's left
-1. Turn on the off-site backups: run `scripts/nightly-backup.sh setup` on the server. Until then
-   there are only database copies on the server itself.
-2. SMS through Africa's Talking, with a sender ID (Q15). Staff can't join until this works.
+1. Connect the backup alerts: `scripts/nightly-backup.sh alerts` on the server. Off-site backups
+   have been on since 2026-12-30 (Backblaze B2, US East region), but nobody is told if one fails.
+2. SMS through Africa's Talking. Staff can't join until they can get a PIN code. Start without our
+   own sender ID (Q15): their price list has it at UGX 250,000 a month on MTN, plus UGX 250,000 once
+   on Airtel. Ask them first whether their default sender name works in Uganda.
 3. Cross-organisation tests for the sync endpoints (`/api/sync/pull`, `push`, `photos`) in
    `tests/tenancy/`, which CLAUDE.md requires. They exist only in `tests/test_sync_*.py`.
 4. Before real data: a legal check on data protection (NFR-S7).

@@ -31,6 +31,8 @@ the server is down and can't tell you itself.
 1. Create an account and add a check. Set **Period** to 1 day and **Grace** to 6 hours.
 2. Copy its **ping URL**.
 
+Skipped this during setup? Add it any time with `scripts/nightly-backup.sh alerts`.
+
 **3. On the server**
 ```bash
 scripts/nightly-backup.sh setup

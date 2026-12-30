@@ -38,8 +38,8 @@ BACKUP_PING_URL=https://ping.example/abc
 
 @pytest.fixture
 def server(tmp_path):
-    """A project folder with off-site storage set up. Call it to run a backup:
-    returns (exit code, output, calls made)."""
+    """A project folder with off-site storage set up. Call it to run a command
+    (a backup, by default): returns (exit code, output, calls made)."""
     (tmp_path / "scripts").mkdir()
     shutil.copy(SCRIPT, tmp_path / "scripts")
     (tmp_path / ".env").write_text("BACKUP_DIR=./kept\n")
@@ -53,10 +53,11 @@ def server(tmp_path):
         fake.chmod(0o755)
     calls = tmp_path / "calls.log"
 
-    def run(**env):
+    def run(command="backup", answers="", **env):
         calls.write_text("")
         result = subprocess.run(  # noqa: S603
-            ["bash", str(tmp_path / "scripts" / SCRIPT.name), "backup"],  # noqa: S607
+            ["bash", str(tmp_path / "scripts" / SCRIPT.name), command],  # noqa: S607
+            input=answers,
             env={"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "CALLS": str(calls), **env},
             capture_output=True,
             text=True,
@@ -71,7 +72,8 @@ def server(tmp_path):
 
 
 def _pings(calls):
-    return [line.split("/abc")[1] for line in calls.splitlines() if line.startswith("ping ")]
+    start = "ping https://ping.example/"
+    return [line.removeprefix(start) for line in calls.splitlines() if line.startswith(start)]
 
 
 def test_a_backup_goes_off_site_and_old_ones_are_thinned_out(server):
@@ -83,7 +85,7 @@ def test_a_backup_goes_off_site_and_old_ones_are_thinned_out(server):
     # Without a fixed name every night counts as a new computer and nothing is thinned out.
     assert all("--hostname workflow" in c for c in calls.splitlines() if "restic/restic" in c)
     assert len(server.copies()) == 1
-    assert _pings(calls) == ["/start", ""]
+    assert _pings(calls) == ["abc/start", "abc"]
 
 
 @pytest.mark.parametrize(
@@ -95,7 +97,7 @@ def test_every_failure_raises_the_alert(server, env, reaches_storage):
     code, _output, calls = server(**env)
 
     assert code != 0
-    assert _pings(calls) == ["/start", "/fail"]
+    assert _pings(calls) == ["abc/start", "abc/fail"]
     assert ("backup --quiet" in calls) is reaches_storage
     assert " forget " not in calls  # never thin out good backups after a bad night
 
@@ -121,3 +123,21 @@ def test_secrets_never_appear_on_a_command_line_or_in_the_output(server):
     for secret in SECRETS:
         assert secret not in calls
         assert secret not in output
+
+
+def test_alerts_can_be_added_later_without_redoing_the_setup(server):
+    config = server.folder / ".env.backup"
+    config.write_text(CONFIG.replace("https://ping.example/abc", ""))
+
+    code, output, calls = server("alerts", answers="https://ping.example/new\nyes\n")
+
+    assert code == 0, output
+    assert _pings(calls) == ["new/fail", "new"]  # a test alert, then back to normal
+    assert config.read_text() == CONFIG.replace("/abc", "/new")
+    assert config.stat().st_mode & 0o077 == 0
+
+
+def test_status_says_when_nobody_would_be_told_about_a_failure(server):
+    assert "Alerts: on" in server("status")[1]
+    (server.folder / ".env.backup").write_text(CONFIG.replace("https://ping.example/abc", ""))
+    assert "Alerts: OFF" in server("status")[1]

@@ -2,6 +2,7 @@
 # Nightly backups, encrypted and copied off the server (ADR-25, docs/runbook-backup.md).
 #
 #   scripts/nightly-backup.sh setup         connect the off-site storage, then test everything
+#   scripts/nightly-backup.sh alerts        add or change where failures are reported
 #   scripts/nightly-backup.sh backup        back up now (the nightly timer runs this)
 #   scripts/nightly-backup.sh status        the last result, the next run and what's stored
 #   scripts/nightly-backup.sh test-restore  restore the newest backup into a throwaway database
@@ -272,6 +273,32 @@ check_storage() {
   esac
 }
 
+# test_alert URL: makes the monitor raise an alert, to be sure that it reaches someone.
+test_alert() {
+  local arrived
+  curl -fsS -m 15 -o /dev/null "$1/fail" || die "that ping URL doesn't work. Copy it again."
+  say "Sent a test alert. Healthchecks should email you within a few minutes."
+  ask arrived "Did it arrive? (yes/no)" '^(yes|no)$' "Type yes or no."
+  [ "$arrived" = yes ] || echo "    Look in spam, then under Integrations on Healthchecks.io. Carrying on."
+}
+
+alerts() {
+  need_off_site
+  local ping
+  ask ping "Healthchecks ping URL" '^https?://[A-Za-z0-9./:_-]+$' "It starts with https://"
+  ping="${ping%/}"
+  test_alert "$ping"
+  NEW_CONFIG="$CONFIG.new"
+  {
+    grep -v '^BACKUP_PING_URL=' "$CONFIG"
+    printf 'BACKUP_PING_URL=%s\n' "$ping"
+  } >"$NEW_CONFIG"
+  mv "$NEW_CONFIG" "$CONFIG"
+  NEW_CONFIG=""
+  ping_monitor ""
+  say "Alerts are on. You'll be told if a backup fails or doesn't run."
+}
+
 setup() {
   local endpoint region bucket key_id key ping password again yes_no code=0 output saved=0
   docker compose exec -T db true </dev/null 2>/dev/null ||
@@ -355,12 +382,9 @@ ENV
   fi
 
   if [ -n "$ping" ]; then
-    curl -fsS -m 15 -o /dev/null "$ping/fail" || die "that ping URL doesn't work. Copy it again and rerun setup."
-    say "Sent a test alert. Healthchecks should email you within a few minutes."
-    ask yes_no "Did it arrive? (yes/no)" '^(yes|no)$' "Type yes or no."
-    [ "$yes_no" = yes ] || echo "    Look in spam, then under Integrations on Healthchecks.io. Carrying on."
+    test_alert "$ping"
   else
-    say "No alerts: nobody will be told if a backup fails."
+    say "No alerts: nobody will be told if a backup fails. Add them later with: scripts/nightly-backup.sh alerts"
   fi
 
   rm -f "$BACKUP_DIR/last-restore-test" # so that this first backup is also test-restored
@@ -428,6 +452,11 @@ status() {
   if [ -f "$CONFIG" ]; then
     say "Off-site:"
     restic -- snapshots --compact
+    if [ -n "$(setting "$CONFIG" BACKUP_PING_URL)" ]; then
+      say "Alerts: on"
+    else
+      say "Alerts: OFF, so nobody is told if a backup fails. Add them: scripts/nightly-backup.sh alerts"
+    fi
     say "Last test restore: $(date -r "$BACKUP_DIR/last-restore-test" 2>/dev/null || echo never)"
   else
     say "Off-site: not set up"
@@ -437,11 +466,11 @@ status() {
 }
 
 case "${1:-}" in
-  setup | backup | schedule | status) "$1" ;;
+  setup | alerts | backup | schedule | status) "$1" ;;
   test-restore) test_restore ;;
   restore) restore "${2:-latest}" ;;
   *)
-    sed -n '3,11s/^# \{0,1\}//p' "$0"
+    sed -n '3,12s/^# \{0,1\}//p' "$0"
     exit 2
     ;;
 esac
