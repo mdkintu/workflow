@@ -18,10 +18,10 @@ def test_login_is_rate_limited_after_too_many_attempts_from_one_ip(client):
     UserFactory(phone_e164="+256772009000", pin="4321")
 
     for _ in range(MAX_ATTEMPTS_PER_IP):
-        response = client.post("/login/", {"phone": "0772009000", "pin": "wrong"})
+        response = client.post("/login/", {"identifier": "0772009000", "pin": "wrong"})
         assert response.status_code == 200
 
-    response = client.post("/login/", {"phone": "0772009000", "pin": "4321"})
+    response = client.post("/login/", {"identifier": "0772009000", "pin": "4321"})
     assert response.status_code == 429
 
 

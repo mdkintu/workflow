@@ -105,5 +105,14 @@ def test_f1_6_htmx_filters_swap_only_the_board(w, login_as):
     assert "<html" not in body
 
 
-def test_f1_6_staff_cannot_open_the_board(w, login_as):
-    assert login_as(w.staff).get("/tasks/?view=board").status_code == 403
+def test_f1_6_staff_see_only_their_own_tasks_on_the_board(w, login_as):
+    w.task("Wipe tables")
+    other = w.task("Someone else's job")
+    other.assignee_membership = w.manager
+    other.save()
+
+    response = login_as(w.staff).get("/tasks/?view=board")
+
+    assert response.status_code == 200
+    assert _cards(response) == 1
+    assert "Wipe tables" in response.content.decode()

@@ -32,7 +32,7 @@ def test_valid_code_sets_the_pin_and_logs_the_user_in(client):
 
     response = client.post(
         "/pin/setup/",
-        {"phone": "0772010000", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
+        {"identifier": "0772010000", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
     )
 
     assert response.status_code == 302
@@ -51,13 +51,13 @@ def test_the_code_can_only_be_used_once(client):
 
     client.post(
         "/pin/setup/",
-        {"phone": "0772010001", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
+        {"identifier": "0772010001", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
     )
     client.logout()
 
     response = client.post(
         "/pin/setup/",
-        {"phone": "0772010001", "code": "135790", "pin": "5678", "pin_confirm": "5678"},
+        {"identifier": "0772010001", "code": "135790", "pin": "5678", "pin_confirm": "5678"},
     )
     assert response.status_code == 200
     user.refresh_from_db()
@@ -71,7 +71,7 @@ def test_wrong_code_is_rejected(client):
 
     response = client.post(
         "/pin/setup/",
-        {"phone": "0772010002", "code": "000000", "pin": "1234", "pin_confirm": "1234"},
+        {"identifier": "0772010002", "code": "000000", "pin": "1234", "pin_confirm": "1234"},
     )
     assert response.status_code == 200
     assert not User.objects.get(phone_e164="+256772010002").check_password("1234")
@@ -83,7 +83,7 @@ def test_expired_code_is_rejected(client):
 
     response = client.post(
         "/pin/setup/",
-        {"phone": "0772010003", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
+        {"identifier": "0772010003", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
     )
     assert response.status_code == 200
     assert not User.objects.get(phone_e164="+256772010003").check_password("1234")
@@ -94,7 +94,7 @@ def test_unknown_phone_number_gives_the_same_generic_error(client):
     as a wrong code for a real one."""
     response = client.post(
         "/pin/setup/",
-        {"phone": "0772019999", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
+        {"identifier": "0772019999", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
     )
     assert response.status_code == 200
     assert not User.objects.filter(phone_e164="+256772019999").exists()
@@ -105,7 +105,7 @@ def test_mismatched_pins_are_rejected(client):
     _issue_token(user)
     response = client.post(
         "/pin/setup/",
-        {"phone": "0772010004", "code": "135790", "pin": "1234", "pin_confirm": "4321"},
+        {"identifier": "0772010004", "code": "135790", "pin": "1234", "pin_confirm": "4321"},
     )
     assert response.status_code == 200
     assert not User.objects.get(phone_e164="+256772010004").check_password("1234")
@@ -144,7 +144,7 @@ def test_pin_setup_rejects_a_pin_of_the_wrong_length_for_the_role(client):
 
     response = client.post(
         "/pin/setup/",
-        {"phone": "0772010005", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
+        {"identifier": "0772010005", "code": "135790", "pin": "1234", "pin_confirm": "1234"},
     )
     assert response.status_code == 200
     assert not User.objects.get(phone_e164="+256772010005").check_password("1234")
@@ -155,7 +155,7 @@ def test_pin_setup_rejects_non_digit_pins(client):
     _issue_token(user)
     response = client.post(
         "/pin/setup/",
-        {"phone": "0772010006", "code": "135790", "pin": "abcd", "pin_confirm": "abcd"},
+        {"identifier": "0772010006", "code": "135790", "pin": "abcd", "pin_confirm": "abcd"},
     )
     assert response.status_code == 200
     assert not User.objects.get(phone_e164="+256772010006").check_password("abcd")

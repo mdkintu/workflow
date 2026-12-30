@@ -300,8 +300,14 @@ def test_the_task_list_filters_to_overdue(w, login_as):
     assert "Clean Room 12" not in body
 
 
-def test_the_task_list_is_supervisor_only(w, login_as):
-    assert login_as(w.staff).get("/tasks/").status_code == 403
+def test_staff_see_only_their_own_tasks_in_the_task_list(w, login_as):
+    mine = login_as(w.staff).get("/tasks/")
+    assert mine.status_code == 200
+    assert "Clean Room 12" in mine.content.decode()
+
+    theirs = login_as(w.other_staff).get("/tasks/")
+    assert theirs.status_code == 200
+    assert "Clean Room 12" not in theirs.content.decode()
 
 
 def test_the_assignee_picker_lists_only_shifts_at_the_chosen_location(w, login_as):

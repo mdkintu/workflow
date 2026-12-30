@@ -50,7 +50,7 @@ from organisations.models import (
     ShiftAssignment,
 )
 from sync.models import OfflineSyncLog, SyncResultStatus
-from tasks.models import Task, TaskComment, TaskPhoto, TaskStatus
+from tasks.models import Task, TaskComment, TaskPhoto, TaskRecurrenceRule, TaskStatus
 
 PARENT_ORG = factory.SelfAttribute("..organisation")
 
@@ -200,6 +200,17 @@ class TaskCommentFactory(TenantDjangoModelFactory):
     author = factory.SubFactory(MembershipFactory, organisation=PARENT_ORG)
     body = "A comment"
     device_time = factory.LazyFunction(timezone.now)
+
+
+class TaskRecurrenceRuleFactory(TenantDjangoModelFactory):
+    class Meta:
+        model = TaskRecurrenceRule
+
+    organisation = factory.SubFactory(OrganisationFactory)
+    created_by = factory.SubFactory(MembershipFactory, organisation=PARENT_ORG)
+    kind = TaskRecurrenceRule.DAILY
+    times = [[7, 0]]
+    starts_on = factory.LazyFunction(timezone.localdate)
 
 
 class ChecklistTemplateFactory(TenantDjangoModelFactory):
