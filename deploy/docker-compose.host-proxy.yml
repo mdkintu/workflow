@@ -1,0 +1,12 @@
+# For a host that already runs its own reverse proxy (e.g. Caddy installed on
+# the VPS): leaves the bundled Caddy out and publishes `web` on loopback only.
+# Turn it on in that host's .env:
+#   COMPOSE_FILE=docker-compose.yml:deploy/docker-compose.host-proxy.yml
+#   MEDIA_X_ACCEL=false   # unless that proxy handles X-Accel-Redirect
+# The proxy then forwards SITE_HOST to 127.0.0.1:${WEB_PORT:-8000}.
+services:
+  caddy:
+    profiles: ["bundled-caddy"]
+  web:
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
