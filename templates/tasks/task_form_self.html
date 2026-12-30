@@ -26,7 +26,8 @@
     {# Details #}
     <div>
       <label for="id_description" class="label">{% translate "Details" %}</label>
-      <textarea name="description" id="id_description" maxlength="1000" class="input {% if form.description.errors %}is-error{% endif %}" rows="4">{{ form.description.value|default:'' }}</textarea>
+      <textarea name="description" id="id_description" maxlength="1000" aria-describedby="help_description" class="input {% if form.description.errors %}is-error{% endif %}" rows="4">{{ form.description.value|default:'' }}</textarea>
+      <p id="help_description" class="help">{% translate "For a meeting, paste its Zoom, Google Meet or Teams link here to get a Join button, and set the due time to when it starts." %}</p>
       {% for e in form.description.errors %}
         <p class="field-error">{% icon "triangle-alert" size=14 %}{{ e }}</p>
       {% endfor %}

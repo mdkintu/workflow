@@ -37,9 +37,10 @@ retail and security only illustrate a point.
 Added by product decision on 2026-09-29 (ADR-21): the task board (F1.6), people activity
 cards (X.5) and the in-app notification list (F5.6). The look and feel is ADR-19/ADR-20.
 
-Added by product decision on 2026-12-30: self-tasks (F1.7, ADR-23), and four items that are
-**approved but not built yet** (ADR-24): email notifications (F5.7), personal notification
-settings (F5.8), a weekly team report (F3.4) and a read-only calendar link (F1.8).
+Added by product decision on 2026-12-30: self-tasks (F1.7, ADR-23), a read-only calendar link
+(F1.8) and Join buttons for online meetings (F1.9, ADR-26). Three more items are **approved but
+not built yet** (ADR-24): email notifications (F5.7), personal notification settings (F5.8) and a
+weekly team report (F3.4).
 
 Anything not on this list is out of scope (see §7).
 
@@ -208,10 +209,24 @@ so my own routine work is on the same list.*
   stay there.
 - Someone who is deactivated gets no more tasks.
 
-**F1.8 Calendar link** (ADR-24, not built yet) — *As any member, I want my shifts and tasks in
-my phone's calendar.*
-- A private link that a calendar app can subscribe to. Read-only: nothing comes back.
-- It shows only my own shifts and tasks. I can replace the link, which stops the old one.
+**F1.8 Calendar link** (ADR-24, ADR-26) — *As any member, I want my shifts and tasks in my
+phone's calendar.*
+- "My calendar" gives me a private link to add to Google Calendar, Apple Calendar or Outlook, and
+  says how. There is no link until I turn it on.
+- It shows my own shifts, and my open and flagged tasks at the time they are due, from 14 days ago
+  to 60 days ahead. A task's details are left out.
+- Read-only: nothing comes back from the calendar.
+- A new link stops the old one, and I can turn it off. It also stops when I leave.
+
+**F1.9 Meeting links** (ADR-26) — *As a Supervisor or Manager, I want people to join an online
+meeting with one tap.*
+- When a task's details hold a Zoom, Google Meet or Teams link (or a whole invitation), the task
+  shows a Join button, on the web and in the field app.
+- In the calendar (F1.8) the meeting starts at the due time, lasts an hour, and has the join link as
+  its place.
+- Only links on those services' own addresses count, so a look-alike never gets a button.
+- WorkFlow doesn't create meetings. The task is due when the meeting starts, and someone marks it
+  done like any other task.
 
 ### F2 — Recurring checklists
 
@@ -429,7 +444,7 @@ before launch.*
 | NFR-S10 | **Breach handling:** there is a documented procedure to notify the PDPO and affected organisations without delay. Logs contain enough detail to tell which organisation and which data were affected. |
 | NFR-S11 | **Audit log:** changes to users, roles, PINs, tasks (status/assignee/due), templates and settings record who, what and when. Owners can see the audit log. |
 | NFR-S12 | Photos are served only to logged-in users of the owning organisation. File URLs are not guessable and are checked on every request. |
-| NFR-S13 | Data stays on the host we deploy to (the LAN server for the MVP). The only outbound calls are to the SMS/WhatsApp provider (phone number + message text), if enabled the email provider (address + message text, F5.7), if enabled the off-site backup target (encrypted, ADR-25) and its monitor (a ping with no data), and — from users' browsers — Google Fonts (ADR-19). |
+| NFR-S13 | Data stays on the host we deploy to (the LAN server for the MVP). The only outbound calls are to the SMS/WhatsApp provider (phone number + message text), if enabled the email provider (address + message text, F5.7), if enabled the off-site backup target (encrypted, ADR-25) and its monitor (a ping with no data), and — from users' browsers — Google Fonts (ADR-19). A member who turns on their calendar link (F1.8) lets the calendar service they add it to read their own shifts and task titles. |
 
 ### 6.4 Reliability, backups and operations
 | ID | Requirement |
@@ -463,7 +478,8 @@ excluded**. Adding any of them needs an explicit product decision and an ADR.
   times are all the time management we need. The one exception is the read-only link in F1.8.
 - **Document storage and sharing** (file libraries, attachments other than proof and comment
   photos, versioning).
-- **Video**: recording, upload, calls or meetings. This includes a Zoom integration (ADR-24).
+- **Video**: recording, upload, calls or meetings in WorkFlow itself. People meet in Zoom, Google
+  Meet or Teams; WorkFlow links to those meetings (F1.9) and doesn't create them (ADR-26).
 - **General messaging**: group chats, direct messages, channels, broadcast announcements,
   read receipts, typing indicators. Only comments on a task or run are allowed.
 - **Third-party integrations**: payroll, HR, hotel PMS, POS, accounting, Google/Microsoft

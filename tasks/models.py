@@ -1,5 +1,5 @@
-"""Task, TaskPhoto, TaskComment. Field lists, constraints and indexes follow
-docs/04-design.md §1.2 exactly. Status changes go only through
+"""Task, TaskPhoto, TaskComment, CalendarLink. Field lists, constraints and
+indexes follow docs/04-design.md §1.2 exactly. Status changes go only through
 tasks/transitions.py (CLAUDE.md). `Task.objects` adds the visibility scopes
 from the docs/04-design.md §2 matrix and the derived overdue flag (ADR-17).
 """
@@ -14,6 +14,7 @@ from django.db.models.functions import Now, TruncDate
 from django.utils import timezone
 
 from organisations.tenancy import SyncedTenantModel, TenantModel, TenantScopedManager
+from tasks.meetings import Meeting, find_meeting
 
 _has_membership = models.Q(assignee_membership__isnull=False)
 _has_shift = models.Q(assignee_shift__isnull=False)
@@ -239,6 +240,11 @@ class Task(SyncedTenantModel):
             return f"{self.assignee_shift.name} ({self.shift_date:%a %d %b})"
         return str(self.location)
 
+    @property
+    def meeting(self) -> Meeting | None:
+        """The Zoom, Google Meet or Teams link in the details, if any (F1.9)."""
+        return find_meeting(self.description)
+
 
 class TaskPhoto(SyncedTenantModel):
     """The single photo table: task proof, checklist tick photos and comment
@@ -334,6 +340,24 @@ class TaskComment(SyncedTenantModel):
 
     def __str__(self) -> str:
         return self.body[:40]
+
+
+class CalendarLink(TenantModel):
+    """The secret in a member's private calendar address (F1.8, ADR-26). It is
+    kept readable so that the page can show the address again."""
+
+    membership = models.OneToOneField(
+        "organisations.Membership", on_delete=models.CASCADE, related_name="calendar_link"
+    )
+    token = models.CharField(max_length=64, unique=True)
+
+    def save(self, *args, **kwargs) -> None:
+        if self.organisation_id and self.membership.organisation_id != self.organisation_id:
+            raise ValueError("CalendarLink and its membership must share an organisation.")
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"Calendar link of {self.membership}"
 
 
 class TaskRecurrenceRuleQuerySet(models.QuerySet):

@@ -50,7 +50,14 @@ from organisations.models import (
     ShiftAssignment,
 )
 from sync.models import OfflineSyncLog, SyncResultStatus
-from tasks.models import Task, TaskComment, TaskPhoto, TaskRecurrenceRule, TaskStatus
+from tasks.models import (
+    CalendarLink,
+    Task,
+    TaskComment,
+    TaskPhoto,
+    TaskRecurrenceRule,
+    TaskStatus,
+)
 
 PARENT_ORG = factory.SelfAttribute("..organisation")
 
@@ -212,6 +219,15 @@ class TaskRecurrenceRuleFactory(TenantDjangoModelFactory):
     kind = TaskRecurrenceRule.DAILY
     times = [[7, 0]]
     starts_on = factory.LazyFunction(timezone.localdate)
+
+
+class CalendarLinkFactory(TenantDjangoModelFactory):
+    class Meta:
+        model = CalendarLink
+
+    organisation = factory.SubFactory(OrganisationFactory)
+    membership = factory.SubFactory(MembershipFactory, organisation=PARENT_ORG)
+    token = factory.Sequence(lambda n: f"token-{n}")
 
 
 class ChecklistTemplateFactory(TenantDjangoModelFactory):

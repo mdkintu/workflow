@@ -51,10 +51,7 @@ def backoff(attempts: int) -> timedelta:
 
 
 def _covers(entry: ShiftAssignment, when: datetime, tz: zoneinfo.ZoneInfo) -> bool:
-    start = datetime.combine(entry.date, entry.shift.start_time, tzinfo=tz)
-    end = datetime.combine(entry.date, entry.shift.end_time, tzinfo=tz)
-    if end <= start:  # overnight
-        end += timedelta(days=1)
+    start, end = entry.hours(tz)
     return start <= when < end
 
 

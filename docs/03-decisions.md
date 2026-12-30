@@ -499,7 +499,8 @@ per start date. `shift_start` stays in the model but the form does not offer it.
 ---
 
 ## ADR-24 — Scope change: email, notification settings, weekly report, calendar link
-**Status:** Accepted (2026-12-30). Product decision by the project owner. Not built yet.
+**Status:** Accepted (2026-12-30). Product decision by the project owner. The calendar link is built
+(ADR-26); the other three are not yet.
 **Context:** The owner asked for ideas from Upwork (notifications, email) and Robin (analytics,
 calendars), plus Zoom. Those products serve office and remote workers; ours are shift staff with
 low-end phones and costly data.
@@ -510,7 +511,8 @@ low-end phones and costly data.
   because `MemberActivity` keeps only the last-seen time.
 - **Calendar** is an iCalendar feed at a secret, replaceable URL. There is no Google or Microsoft
   sign-in and no two-way sync.
-- **Zoom is not integrated.** A meeting link can be pasted into a task.
+- **Zoom is not integrated.** A meeting link can be pasted into a task. (ADR-26 gives such a link a
+  Join button.)
 
 **Alternatives:** Google/Microsoft calendar APIs and the Zoom API: each needs app registration,
 stored tokens and upkeep, for staff who would rarely use them.
@@ -550,3 +552,40 @@ off the server, or the backups can't be opened. The key on the server can delete
 someone who takes over the server could too; Object Lock would prevent that and isn't set up.
 `scripts/backup.sh` stays for moving a LAN install, because it also saves the LAN certificate
 authority. The last backup's time isn't shown in the app yet (NFR-R4, NFR-R7).
+
+---
+
+## ADR-26 — Calendar link and Join buttons, with no outside accounts
+**Status:** Accepted (2026-12-30). Builds F1.8 (ADR-24) and adds F1.9: the owner asked again for Zoom
+and calendars to be integrated.
+**Context:** Staff should see their shifts and tasks in the calendar they already use, and get into
+a meeting with one tap. Neither should need app registrations, stored tokens or a new dependency.
+**Decision:**
+- **Calendar:** `/ical/<token>.ics` is an iCalendar file that calendar apps read again by
+  themselves. We write it by hand (`tasks/calendar_link.py`), because the format we need is small.
+  - Calendar apps can't log in, so the 256-bit token in the address is the login. It is looked up
+    with `.unscoped`, as `TenantMiddleware` does for a session. Everything after that runs inside the
+    member's own `tenant_context`.
+  - The token is kept readable so the page can show the link again. Whoever can read the database
+    can read the shifts and tasks anyway.
+  - It holds titles, places and times. Details are left out, since they may hold things like door
+    codes.
+  - The page gives the plain `https://` link with the steps Google, Apple and Microsoft document.
+    There are no one-tap `webcal://` buttons: iPhones are reported to open those over plain HTTP
+    first, which would show the token on the network, and Google to add them with no events.
+- **Meetings:** `tasks/meetings.py` finds the first Zoom, Google Meet or Teams link in a task's
+  details. Only those services' own addresses match, and Zoom's host-only start links don't. The
+  server does this for every screen and sends the result to phones with the task, so the field app
+  has no copy of the rules.
+
+**Alternatives:**
+- The Zoom API, to create meetings from WorkFlow: needs an app made in the owner's Zoom account and an
+  admin-level secret on the server. It can be added later without changing the Join button.
+- Google/Microsoft calendar APIs: see ADR-24.
+- The `icalendar` package: a dependency for a small, write-only format. Our output was checked with
+  it, outside the project.
+
+**Consequences:** Google reads the link when it chooses, which can take up to a day, so the calendar is
+no use for last-minute changes. Google also needs a computer to add it, once. The calendar service a
+member picks can read their shifts and task titles (NFR-S13). A task has no end time, so every
+meeting shows as an hour long.

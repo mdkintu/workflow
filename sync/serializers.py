@@ -58,10 +58,12 @@ def task(obj) -> dict:
         assignee = {"type": "shift", "id": str(obj.assignee_shift_id)}
     else:
         assignee = {"type": "location", "id": str(obj.location_id)}
+    meeting = obj.meeting
     return {
         "id": str(obj.id),
         "title": obj.title,
         "description": obj.description,
+        "meeting": {"label": str(meeting.label), "url": meeting.url} if meeting else None,
         "location_id": str(obj.location_id),
         "assignee": assignee,
         "shift_date": obj.shift_date.isoformat() if obj.shift_date else None,

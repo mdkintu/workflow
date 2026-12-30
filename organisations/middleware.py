@@ -15,7 +15,8 @@ from organisations.tenancy import current_org
 
 # Paths that work without an active organisation: login/logout, PIN setup,
 # the org picker itself, health checks, the CA setup page, static assets,
-# the PWA shell files, the offline page and the admin (cross-tenant by design).
+# the PWA shell files, the offline page, the admin (cross-tenant by design) and
+# calendar links, where the secret in the address says whose it is (ADR-26).
 EXEMPT_PREFIXES = (
     "/login",
     "/logout",
@@ -28,6 +29,7 @@ EXEMPT_PREFIXES = (
     "/manifest.json",
     "/offline",
     "/admin",
+    "/ical/",
 )
 
 

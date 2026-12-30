@@ -217,7 +217,8 @@ sequenceDiagram
 3. **`TenantMiddleware`** (after authentication) resolves `request.membership` from the
    session's `active_membership_id`, checks that it belongs to `request.user` and is active,
    sets `request.organisation` and `current_org`, and resets both afterwards. Users with more
-   than one membership are sent to an organisation picker.
+   than one membership are sent to an organisation picker. Calendar links (`/ical/…`, ADR-26) skip
+   it: there the secret in the address says which membership it is.
 4. **Role permissions** live in one place: `organisations.permissions` (`has_role(membership,
    Role.MANAGER)`, `can_see_task(membership, task)`, and so on). They are used by view mixins
    (`RoleRequiredMixin`) and DRF permission classes. Visibility within a role (a Supervisor's

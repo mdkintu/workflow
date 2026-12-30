@@ -20,7 +20,8 @@
     </div>
     <div>
       <label for="id_description" class="label">{% translate "Details" %}</label>
-      <textarea name="description" id="id_description" rows="3" maxlength="1000" class="input">{{ form.description.value|default:'' }}</textarea>
+      <textarea name="description" id="id_description" rows="3" maxlength="1000" aria-describedby="help_description" class="input">{{ form.description.value|default:'' }}</textarea>
+      <p id="help_description" class="help">{% translate "For a meeting, paste its Zoom, Google Meet or Teams link here to get a Join button. Set the time to when it starts, and untick “Photo required”." %}</p>
     </div>
     <div>
       <label for="id_location" class="label">{% translate "Location" %} *</label>

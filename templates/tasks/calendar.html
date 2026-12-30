@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "My calendar" %}{% endblock %}
+{% block content %}
+<div class="page page-narrow">
+  <a href="{% url 'home' %}" class="back-link">{% icon "arrow-left" size=18 %}{% translate "Back" %}</a>
+  <div class="page-header mt-2">
+    <div>
+      <h1 class="page-title">{% translate "My calendar" %}</h1>
+      <p class="page-desc">{% translate "See your shifts and tasks in Google Calendar, Apple Calendar or Outlook." %}</p>
+    </div>
+  </div>
+
+  {% if address %}
+    <div class="space-y-4">
+      <section class="card" x-data="{ copied: false }">
+        <h2 class="card-title">{% translate "1. Copy your link" %}</h2>
+        <div class="flex gap-2 mt-4">
+          <input type="text" readonly value="{{ address }}" x-ref="link" @focus="$el.select()"
+                 class="input flex-1 min-w-0" aria-label="{% translate 'My calendar link' %}">
+          <button type="button" class="btn btn-secondary"
+                  @click="navigator.clipboard.writeText($refs.link.value).then(() => copied = true)">
+            {% icon "copy" %}<span x-text="copied ? '{{ _("Copied")|escapejs }}' : '{{ _("Copy")|escapejs }}'">{% translate "Copy" %}</span></button>
+        </div>
+      </section>
+
+      <section class="card space-y-6">
+        <h2 class="card-title">{% translate "2. Add it to your calendar" %}</h2>
+        <div>
+          <h3 class="label">{% translate "Google Calendar" %}</h3>
+          <p>{% translate "You need a computer for this, once. Open this page there and copy your link. In Google Calendar, press + next to “Other calendars” and choose “From URL”. Paste the link and press “Add calendar”. It then shows on your phone too." %}</p>
+          <p class="help">{% translate "Google can take up to a day to show changes. For last-minute ones, check WorkFlow." %}</p>
+        </div>
+        <div>
+          <h3 class="label">{% translate "iPhone or iPad" %}</h3>
+          <p>{% translate "In the Calendar app, tap “Calendars”, “Add Calendar”, then “Add Subscription Calendar”. Paste your link." %}</p>
+        </div>
+        <div>
+          <h3 class="label">{% translate "Outlook on the web" %}</h3>
+          <p>{% translate "Press “Add calendar”, then “Subscribe from web”. Paste your link." %}</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">{% icon "lock" size=18 class="text-faint" %}{% translate "Keep this link private" %}</h2>
+        <p class="mt-2 mb-4">{% translate "Anyone who has it can see your shifts and tasks, but can't change them. If someone else gets it, make a new one and add that to your calendar instead." %}</p>
+        <div class="flex flex-wrap gap-2">
+          <form method="post" action="{% url 'calendar:on' %}"
+                onsubmit="return confirm('{{ _("Make a new link? Calendars that use the old one will stop updating.")|escapejs }}')">
+            {% csrf_token %}<button type="submit" class="btn btn-secondary">{% icon "refresh-cw" size=18 %}{% translate "New link" %}</button>
+          </form>
+          <form method="post" action="{% url 'calendar:off' %}">
+            {% csrf_token %}<button type="submit" class="btn btn-danger-ghost">{% icon "x" size=18 %}{% translate "Turn off" %}</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  {% else %}
+    <form method="post" action="{% url 'calendar:on' %}" class="card">
+      {% csrf_token %}
+      <p class="mb-4">{% translate "WorkFlow gives you a private link to your own shifts and open tasks. Your calendar reads it and keeps itself up to date. It can't change anything here." %}</p>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">{% icon "calendar" %}{% translate "Turn on my calendar link" %}</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

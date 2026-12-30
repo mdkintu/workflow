@@ -137,8 +137,13 @@
                 <span x-show="pendingIds.has(task.id)" class="text-warning">{% icon "refresh-cw" size=14 %}{% translate "waiting to sync" %}</span>
               </p>
               <p class="row-meta"><span>{% icon "map-pin" size=14 %}<span x-text="task.locationName"></span></span></p>
-              <p class="mt-3 whitespace-pre-line" x-text="task.description"></p>
+              <p class="mt-3 whitespace-pre-line break-words" x-text="task.description"></p>
             </div>
+
+            <template x-if="task.meeting">
+              <a :href="task.meeting.url" target="_blank" rel="noopener noreferrer"
+                 class="btn btn-secondary btn-lg btn-block">{% icon "log-in" %}<span x-text="task.meeting.label"></span></a>
+            </template>
 
             <template x-if="task.status === 'flagged' && task.flag">
               <p class="alert alert-warning">
@@ -336,6 +341,7 @@
                 @click="dark = wfTheme.toggle()" :aria-pressed="dark">
           <span x-show="!dark">{% icon "moon" %}</span><span x-show="dark">{% icon "sun" %}</span>{% translate "Dark mode" %}
         </button>
+        <a href="{% url 'calendar:page' %}" class="btn btn-secondary btn-block">{% icon "calendar" %}{% translate "My calendar" %}</a>
         <button type="button" @click="syncNow()" data-testid="sync-now"
                 class="btn btn-primary btn-block btn-lg">{% icon "refresh-cw" %}{% translate "Sync now" %}</button>
         <form method="post" action="{% url 'accounts:logout' %}" @submit="logout($event)">

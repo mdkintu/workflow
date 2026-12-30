@@ -394,6 +394,14 @@ Kept off `Membership` so activity writes don't bump `updated_seq`.
 | last_seen_at | DateTimeField null | Set by `OrganisationMiddleware`, at most once a minute per session |
 | notifications_seen_at | DateTimeField null | Set when the bell's list is opened |
 
+#### `tasks.CalendarLink` — Tenant-scoped ✅ · not synced (F1.8, ADR-26)
+No row means the member's calendar link is off.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| membership | OneToOne → Membership CASCADE | Same organisation (checked in `save()`) |
+| token | CharField(64) unique | The secret in the address: 256 random bits. A new link replaces it |
+
 ### 1.3 ER diagram
 
 ```mermaid
@@ -534,6 +542,7 @@ Each action is one function in `organisations/permissions.py`:
 | `user.export_or_anonymise` | all | — | — | — | — |
 
 Rules:
+- A member's calendar link (F1.8) is only ever their own, whatever their role, so it has no row here.
 - Every check first confirms that the object's `organisation` equals `request.organisation`.
   This is the tenancy guard; the role check comes after it.
 - A Supervisor who is *also* rostered on a shift gets "mine" permissions for that shift.
@@ -866,6 +875,9 @@ badge**, and a bottom tab bar (Tasks · Shifts · Me). The sync badge shows one 
 | `/roster/` | GET | organisations (roster) `?week=&loc=` | Supervisor+ (read), Manager+ (edit) |
 | `/roster/cell/` | POST (HTMX) | add or remove an assignment | Manager+ |
 | `/roster/copy-week/` | POST | organisations | Manager+ |
+| `/calendar/` | GET | "My calendar": my private calendar link and how to add it (F1.8) | any member |
+| `/calendar/on/`, `/calendar/off/` | POST | make a new link (the old one stops) · turn it off | any member |
+| `/ical/<token>.ics` | GET | that member's shifts and tasks as an iCalendar file (ADR-26) | public (the token is the login) |
 | `/org/locations/`, `/org/shifts/` | GET/POST | organisations | Manager+ |
 | `/org/people/`, `/org/people/invite/` | GET/POST | organisations | Manager+ |
 | `/org/people/<uuid>/reset-pin/` | POST | accounts | Supervisor+ |
@@ -942,6 +954,7 @@ Called at app start when online. Response:
     "shift_assignments": [{"id": "…", "shift_id": "…", "membership_id": "…", "date": "2026-10-14"}],
     "tasks": [{
       "id": "…", "title": "Clean Room 12", "description": "…", "location_id": "…",
+      "meeting": null,
       "assignee": {"type": "membership", "id": "…"},
       "due_at": "2026-10-14T06:30:00Z", "status": "pending", "photo_required": true,
       "completed_by": null, "completed_at": null, "flag": null
@@ -957,6 +970,8 @@ Called at app start when online. Response:
   "tombstones": [{"type": "tasks", "id": "…"}]
 }
 ```
+- A task whose details hold a meeting link has
+  `"meeting": {"label": "Join Zoom meeting", "url": "https://…"}` (F1.9).
 - **Tombstones** are sent for soft-deleted comments **and** for tasks and runs changed since the
   cursor that this membership can no longer see (for example a task reassigned away from them).
 - A task or run in the page comes with **all** its children (items, ticks, comments, photos),

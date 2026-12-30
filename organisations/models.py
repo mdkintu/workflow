@@ -8,7 +8,7 @@ tenant-scoped (docs/04-design.md §1.1).
 from __future__ import annotations
 
 import zoneinfo
-from datetime import time
+from datetime import datetime, time, timedelta
 from uuid import uuid4
 
 from django.contrib.postgres.fields import ArrayField
@@ -175,6 +175,13 @@ class ShiftAssignment(SyncedTenantModel):
 
     def __str__(self) -> str:
         return f"{self.membership} / {self.shift} on {self.date}"
+
+    def hours(self, tz: zoneinfo.ZoneInfo) -> tuple[datetime, datetime]:
+        """When this shift starts and ends. An end at or before the start time
+        means the next morning."""
+        start = datetime.combine(self.date, self.shift.start_time, tzinfo=tz)
+        end = datetime.combine(self.date, self.shift.end_time, tzinfo=tz)
+        return start, end if end > start else end + timedelta(days=1)
 
 
 class AuditEvent(TenantModel):

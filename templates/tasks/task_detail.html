@@ -13,7 +13,8 @@
       </p>
     </div>
   </div>
-  {% if task.description %}<p class="whitespace-pre-line mb-6">{{ task.description }}</p>{% endif %}
+  {% if task.description %}<p class="whitespace-pre-line break-words mb-6">{{ task.description }}</p>{% endif %}
+  {% with meeting=task.meeting %}{% if meeting %}<a href="{{ meeting.url }}" target="_blank" rel="noopener noreferrer" data-testid="join" class="btn btn-secondary btn-lg btn-block mb-6">{% icon "log-in" %}{{ meeting.label }}</a>{% endif %}{% endwith %}
   <div id="task-panel" class="card">{% include "tasks/_panel.html" %}</div>
   {% if can_stop_repeating %}
     <form method="post" action="{% url 'tasks:stop-repeating' task.id %}" class="card mt-6">

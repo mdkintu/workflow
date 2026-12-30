@@ -34,6 +34,7 @@
     <nav class="flex flex-col gap-1">
       {% if nav.dashboard %}<a href="{% url 'dashboard:dashboard' %}" class="nav-item" {% if nav_current == "dashboard" %}aria-current="page"{% endif %}>{% icon "layout-dashboard" %}{% translate "Dashboard" %}</a>{% endif %}
       <a href="{% url 'tasks:my' %}" class="nav-item" {% if nav_current == "my" %}aria-current="page"{% endif %}>{% icon "circle-check" %}{% translate "My tasks" %}</a>
+      <a href="{% url 'calendar:page' %}" class="nav-item" {% if nav_current == "calendar" %}aria-current="page"{% endif %}>{% icon "calendar" %}{% translate "My calendar" %}</a>
       {% if nav.tasks %}<a href="{% url 'tasks:list' %}" class="nav-item" {% if nav_current == "tasks" %}aria-current="page"{% endif %}>{% icon "kanban" %}{% translate "Tasks" %}</a>{% endif %}
       {% if nav.checklists %}<a href="{% url 'checklists:runs' %}" class="nav-item" {% if nav_current == "checklists" %}aria-current="page"{% endif %}>{% icon "list-checks" %}{% translate "Checklists" %}</a>{% endif %}
       {% if nav.roster %}<a href="{% url 'roster:roster' %}" class="nav-item" {% if nav_current == "roster" %}aria-current="page"{% endif %}>{% icon "calendar-days" %}{% translate "Roster" %}</a>{% endif %}

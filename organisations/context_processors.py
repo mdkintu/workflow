@@ -11,6 +11,7 @@ from organisations.permissions import Role, can, has_role
 _CURRENT = (
     ("tasks", "my", "my"),
     ("tasks", None, "tasks"),
+    ("calendar", None, "calendar"),
     ("checklists", None, "checklists"),
     ("roster", None, "roster"),
     ("dashboard", None, "dashboard"),

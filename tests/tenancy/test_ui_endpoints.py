@@ -7,8 +7,9 @@ import pytest
 from django.utils import timezone
 
 from organisations.models import MemberActivity
-from tasks.models import Task
+from tasks.models import CalendarLink, Task
 from tests.factories import (
+    CalendarLinkFactory,
     LocationFactory,
     MembershipFactory,
     NotificationFactory,
@@ -87,3 +88,46 @@ def test_a_self_task_never_lands_in_another_organisation(org_a, org_b, login_as)
         "/tasks/new/self/", {"title": "x", "due_date": due.isoformat(), "due_time": "09:00"}
     )
     assert not Task.unscoped.exists()
+
+
+def test_a_calendar_link_only_shows_its_own_organisation(org_a, org_b, login_as, client):
+    """The same person in two organisations has a link for each. Who is logged
+    in where makes no difference: calendar apps never are."""
+    here = MembershipFactory(organisation=org_a, role="staff")
+    there = MembershipFactory(organisation=org_b, role="staff", user=here.user)
+    for person, title in ((here, "Org A task"), (there, "Org B task")):
+        TaskFactory(
+            organisation=person.organisation,
+            assignee_location=False,
+            assignee_membership=person,
+            title=title,
+        )
+    link = CalendarLinkFactory(organisation=org_a, membership=here)
+    CalendarLinkFactory(organisation=org_b, membership=there)
+
+    def check():
+        body = client.get(f"/ical/{link.token}.ics").content.decode()
+        assert "Org A task" in body
+        assert "Org B task" not in body
+
+    check()
+    client.force_login(here.user)  # logged in, but hasn't picked an organisation
+    check()
+    login_as(there)
+    check()
+
+
+def test_changing_my_calendar_link_leaves_every_other_link_alone(org_a, org_b, login_as):
+    here = MembershipFactory(organisation=org_a, role="staff")
+    there = MembershipFactory(organisation=org_b, role="staff", user=here.user)
+    other = CalendarLinkFactory(organisation=org_b, membership=there)
+    colleague = CalendarLinkFactory(organisation=org_a)
+    client = login_as(here)
+
+    client.post("/calendar/on/")
+    assert CalendarLink.unscoped.filter(membership=here).exists()
+    assert other.token not in client.get("/calendar/").content.decode()
+    client.post("/calendar/off/")
+
+    left = set(CalendarLink.unscoped.values_list("token", flat=True))
+    assert left == {other.token, colleague.token}

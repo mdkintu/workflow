@@ -3,6 +3,7 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from tasks import calendar_views
 from tasks import views as task_views
 from workflow import views
 
@@ -19,6 +20,9 @@ urlpatterns = [
     path("org/", include("organisations.urls")),
     path("roster/", include("organisations.roster_urls")),
     path("tasks/", include("tasks.urls")),
+    path("calendar/", include("tasks.calendar_urls")),
+    # Public, and exempt from TenantMiddleware: the token is the login (ADR-26).
+    path("ical/<str:token>.ics", calendar_views.feed, name="calendar-feed"),
     path("checklists/", include("checklists.urls")),
     path("dashboard/", include("dashboard.urls")),
     path("notifications/", include("notifications.urls")),

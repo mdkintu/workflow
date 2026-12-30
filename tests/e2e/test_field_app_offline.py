@@ -220,3 +220,20 @@ def test_changes_from_the_server_arrive_and_removed_work_disappears(phone, world
     page.get_by_text("Clean Room 14").wait_for()
     page.get_by_text("Fold towels").wait_for()
     page.get_by_text("Mop hall").wait_for(state="detached")
+
+
+def test_f1_9_a_meeting_has_a_join_button_on_the_phone(phone, world):
+    org, _peter, task, _run = world
+    _context, page = phone
+    link = "https://us05web.zoom.us/j/81234567890?pwd=abc.1"
+    with tenant_context(org):
+        Task.objects.filter(pk=task.pk).update(description=f"Weekly briefing: {link}")
+    page.goto("/app/")
+    page.get_by_text("Clean Room 12").click()
+    join = page.get_by_role("link", name="Join Zoom meeting")
+    join.wait_for()
+    assert join.get_attribute("href") == link
+    page.get_by_role("link", name="Back").click()
+    page.goto("/app/#/me")
+    page.get_by_role("link", name="My calendar").click()
+    page.get_by_role("button", name="Turn on my calendar link").wait_for()
