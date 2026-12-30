@@ -6,6 +6,7 @@ later feature work.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from urllib.parse import quote
 from uuid import UUID
 
 from django.contrib import messages
@@ -16,8 +17,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from notifications.backends import sms_is_connected
 from organisations.activity import annotate_people
 from organisations.forms import WEEKDAY_CHOICES, LocationForm, ShiftForm
 from organisations.models import Location, Membership, MembershipRole, Shift, ShiftAssignment
@@ -29,6 +32,7 @@ from organisations.services import (
     invite_member,
     reset_pin,
     set_rostered,
+    show_setup_message,
 )
 
 
@@ -99,8 +103,8 @@ def people_invite(request: HttpRequest) -> HttpResponse:
             except (ValueError, InviteError) as exc:
                 error = str(exc)
             else:
-                messages.success(request, _("Invited %(name)s.") % {"name": membership.name})
-                return redirect("organisations:people")
+                invited = _("Invited %(name)s.") % {"name": membership.name}
+                return _pass_on_code(request, membership, invited)
 
     return render(
         request,
@@ -118,8 +122,52 @@ def people_reset_pin(request: HttpRequest, membership_id: str) -> HttpResponse:
         raise PermissionDenied
 
     reset_pin(actor=request.membership, target=target)
-    messages.success(request, _("Sent a new PIN setup code to %(name)s.") % {"name": target.name})
+    sent = _("Sent a new PIN setup code to %(name)s.") % {"name": target.name}
+    return _pass_on_code(request, target, sent)
+
+
+def _pass_on_code(request: HttpRequest, target: Membership, sent: str) -> HttpResponse:
+    """While SMS isn't connected, whoever asked for a code passes it on (ADR-27)."""
+    if sms_is_connected():
+        messages.success(request, sent)
+    elif can(request.membership, "pin.see_code", obj=target):
+        return redirect("organisations:people-code", target.id)
+    else:
+        messages.error(
+            request,
+            _(
+                "For safety, %(name)s's code can only go by SMS, which isn't connected yet. "
+                "If they already have a PIN, it still works."
+            )
+            % {"name": target.name},
+        )
     return redirect("organisations:people")
+
+
+@login_required
+@role_required(Role.SUPERVISOR)
+@never_cache
+def people_code(request: HttpRequest, membership_id: UUID) -> HttpResponse:
+    target = get_object_or_404(Membership, id=membership_id, is_active=True)
+    if not can(request.membership, "pin.see_code", obj=target):
+        raise PermissionDenied
+
+    message = None
+    if not sms_is_connected():
+        message = show_setup_message(viewer=request.membership, target=target)
+    if message is None:
+        return redirect("organisations:people")
+
+    number = target.user.phone_e164.removeprefix("+")
+    return render(
+        request,
+        "organisations/people_code.html",
+        {
+            "person": target,
+            "message": message,
+            "whatsapp_url": f"https://wa.me/{number}?text={quote(message.text)}",
+        },
+    )
 
 
 # --- locations and shifts (Manager+) ---

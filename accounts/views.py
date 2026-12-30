@@ -18,6 +18,7 @@ from accounts.models import PinSetupToken, User
 from accounts.phone import normalise
 from accounts.pin import validate_pin
 from accounts.ratelimit import is_ip_rate_limited, record_login_attempt
+from accounts.services import current_token
 
 _GENERIC_CODE_ERROR = _("That code is invalid or has expired.")
 
@@ -118,11 +119,7 @@ def _find_valid_token(raw_identifier: str, code: str) -> tuple[User | None, PinS
     if user is None:
         return None, None
 
-    token = (
-        PinSetupToken.objects.filter(user=user, used_at__isnull=True, expires_at__gt=timezone.now())
-        .order_by("-expires_at")
-        .first()
-    )
+    token = current_token(user)
     if token is None or not check_password(code, token.code_hash):
         return None, None
     return user, token
@@ -131,8 +128,17 @@ def _find_valid_token(raw_identifier: str, code: str) -> tuple[User | None, PinS
 def _complete_pin_setup(user: User, token: PinSetupToken, pin: str) -> None:
     user.set_password(pin)
     user.must_set_pin = False
+    user.phone_confirmed = token.sent_by_sms
     user.failed_pin_attempts = 0
     user.locked_until = None
-    user.save(update_fields=["password", "must_set_pin", "failed_pin_attempts", "locked_until"])
+    user.save(
+        update_fields=[
+            "password",
+            "must_set_pin",
+            "phone_confirmed",
+            "failed_pin_attempts",
+            "locked_until",
+        ]
+    )
     token.used_at = timezone.now()
     token.save(update_fields=["used_at"])

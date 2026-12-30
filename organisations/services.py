@@ -12,7 +12,8 @@ from django.utils.translation import gettext as _
 
 from accounts.models import User
 from accounts.phone import normalise
-from accounts.services import issue_pin_setup_code
+from accounts.services import SetupMessage, current_setup_message, issue_pin_setup_code
+from notifications.backends import sms_is_connected
 from organisations.models import (
     AuditEvent,
     Location,
@@ -48,9 +49,10 @@ def invite_member(*, actor: Membership, phone: str, name: str, role: str) -> Mem
             user = User(phone_e164=phone_e164, name=name, must_set_pin=True)
             user.set_unusable_password()
             user.save()
-
-        if Membership.objects.filter(user=user).exists():
+        elif Membership.objects.filter(user=user).exists():
             raise InviteError(_("This person is already a member of this organisation."))
+        elif not user.phone_confirmed:
+            _start_over_by_sms(user)
 
         membership = Membership.objects.create(user=user, role=role)
 
@@ -64,6 +66,17 @@ def invite_member(*, actor: Membership, phone: str, name: str, role: str) -> Mem
             changes={"role": [None, role]},
         )
         return membership
+
+
+def _start_over_by_sms(user: User) -> None:
+    """For someone who joined elsewhere with a code on a manager's screen
+    (ADR-27). Whoever read it may know their PIN, and that PIN must not open
+    this organisation too. Only a code sent to the phone itself may."""
+    if not sms_is_connected():
+        raise InviteError(_("This number can't be added until SMS is connected."))
+    user.set_unusable_password()
+    user.must_set_pin = True
+    user.save(update_fields=["password", "must_set_pin"])
 
 
 def reset_pin(*, actor: Membership, target: Membership) -> None:
@@ -85,6 +98,21 @@ def reset_pin(*, actor: Membership, target: Membership) -> None:
             target_id=target.id,
             changes={},
         )
+
+
+def show_setup_message(*, viewer: Membership, target: Membership) -> SetupMessage | None:
+    """The message for `viewer` to pass on, or None if no code works right
+    now. The caller checks `pin.see_code` first. Logged, because whoever has
+    the code can log in as that person."""
+    message = current_setup_message(target)
+    if message is not None:
+        AuditEvent.objects.create(
+            actor=viewer,
+            action="pin.code_shown",
+            target_type="membership",
+            target_id=target.id,
+        )
+    return message
 
 
 # --- roster (docs/01-requirements.md F1.5) ---

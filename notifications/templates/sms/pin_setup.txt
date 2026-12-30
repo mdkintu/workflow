@@ -1,1 +1,1 @@
-Your WorkFlow PIN setup code is {{ code }}. It expires in 24h. Do not share it. {{ site_url }}
+Your WorkFlow setup code is {{ code }}. Set your PIN within 24h at {{ site_url }}/pin/setup/ Do not share this code.

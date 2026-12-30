@@ -13,6 +13,7 @@ urlpatterns = [
         views.people_reset_pin,
         name="people-reset-pin",
     ),
+    path("people/<uuid:membership_id>/code/", views.people_code, name="people-code"),
     path("locations/", views.locations, name="locations"),
     path("shifts/", views.shifts, name="shifts"),
 ]

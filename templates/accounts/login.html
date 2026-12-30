@@ -30,6 +30,7 @@
       </form>
     </div>
     <p class="text-center text-muted mt-6">{% translate "Forgot PIN? Ask your supervisor." %}</p>
+    <p class="text-center"><a href="{% url 'accounts:pin-setup' %}" class="btn btn-ghost">{% icon "key-round" size=18 %}{% translate "I have a setup code" %}</a></p>
   </div>
 </div>
 {% endblock %}

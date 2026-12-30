@@ -17,6 +17,7 @@ _CURRENT = (
     ("dashboard", None, "dashboard"),
     ("organisations", "people", "people"),
     ("organisations", "people-invite", "people"),
+    ("organisations", "people-code", "people"),
     ("organisations", None, "setup"),
     ("", "styleguide", "styleguide"),
 )

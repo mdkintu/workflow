@@ -32,7 +32,7 @@ def test_invite_creates_a_new_user_and_membership_and_sends_a_code(org_a, manage
     assert AuditEvent.unscoped.filter(action="membership.invite", target_id=membership.id).exists()
 
 
-def test_inviting_an_existing_phone_reuses_the_same_user_across_organisations(org_a):
+def test_inviting_an_existing_phone_reuses_the_same_user_across_organisations(org_a, sms_connected):
     org_b = OrganisationFactory()
     manager_a = MembershipFactory(organisation=org_a, role="manager")
     manager_b = MembershipFactory(organisation=org_b, role="manager")

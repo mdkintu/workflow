@@ -352,6 +352,7 @@ alerts that were sent to me, in the app as well as by SMS.*
 - A bell in the header lists my own notifications from the last 7 days, newest first
   (at most 20). A red dot shows when there is one I have not seen yet.
 - Opening the list marks everything in it as seen. SMS/WhatsApp delivery is unchanged.
+- PIN setup codes are not listed (ADR-27).
 - I never see anyone else's notifications, including other organisations'.
 
 **F5.7 Email notifications** (ADR-24, not built yet) — *As a Manager or Owner, I want
@@ -378,8 +379,12 @@ each kind of notification reaches me.*
   connection.
 
 **X.2 PIN setup and reset**
-- Invited staff get an SMS with a one-time link or code to set their PIN on first login.
+- Invited staff get an SMS with a one-time code to set their PIN on first login. It links to the page
+  where they type the code, and so does the login page.
 - A Manager or Supervisor can reset a PIN, which sends a new one-time code by SMS.
+- **While SMS isn't connected** (ADR-27), the message shows on the screen of whoever invited them or
+  reset their PIN, to pass on by WhatsApp or in person. It is never shown for someone who is also in
+  another organisation, or for an equal or a senior who already has a PIN.
 
 **X.3 Create an organisation and invite users** — An Owner (created by the system
 administrator on this install) sets the organisation name, timezone, locations and SMS
@@ -387,7 +392,8 @@ settings, then invites users by phone number and role.
 
 **X.4 One person, several organisations** — Given a phone number belongs to memberships in two
 organisations, then after login the user picks one. Data never mixes between the two, and
-they can switch without logging in again.
+they can switch without logging in again. Someone who joined with a code on a manager's screen can
+only be added to a second organisation once SMS is connected, and chooses a new PIN first (ADR-27).
 
 **X.5 People cards with activity** (ADR-21) — *As a Manager, I want to see who is active and
 what they are working on.*
@@ -444,7 +450,7 @@ before launch.*
 | NFR-S10 | **Breach handling:** there is a documented procedure to notify the PDPO and affected organisations without delay. Logs contain enough detail to tell which organisation and which data were affected. |
 | NFR-S11 | **Audit log:** changes to users, roles, PINs, tasks (status/assignee/due), templates and settings record who, what and when. Owners can see the audit log. |
 | NFR-S12 | Photos are served only to logged-in users of the owning organisation. File URLs are not guessable and are checked on every request. |
-| NFR-S13 | Data stays on the host we deploy to (the LAN server for the MVP). The only outbound calls are to the SMS/WhatsApp provider (phone number + message text), if enabled the email provider (address + message text, F5.7), if enabled the off-site backup target (encrypted, ADR-25) and its monitor (a ping with no data), and — from users' browsers — Google Fonts (ADR-19). A member who turns on their calendar link (F1.8) lets the calendar service they add it to read their own shifts and task titles. |
+| NFR-S13 | Data stays on the host we deploy to (the LAN server for the MVP). The only outbound calls are to the SMS/WhatsApp provider (phone number + message text), if enabled the email provider (address + message text, F5.7), if enabled the off-site backup target (encrypted, ADR-25) and its monitor (a ping with no data), and — from users' browsers — Google Fonts (ADR-19). "Send on WhatsApp" (ADR-27) opens WhatsApp with the person's number and setup message. A member who turns on their calendar link (F1.8) lets the calendar service they add it to read their own shifts and task titles. |
 
 ### 6.4 Reliability, backups and operations
 | ID | Requirement |

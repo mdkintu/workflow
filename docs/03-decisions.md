@@ -127,7 +127,8 @@ costs money.
 - `User` is identified by an E.164 phone number and authenticates with a PIN hashed by
   Django's password hashers.
 - `Membership(user, organisation, role)` holds the role.
-- First-time setup and PIN resets use a one-time SMS code or link.
+- First-time setup and PIN resets use a one-time SMS code. (ADR-27: until SMS is connected, it is
+  passed on by hand.)
 - Lockout after 5 failures (15 min), plus per-IP rate limiting in Redis.
 - Sessions last 30 days.
 
@@ -589,3 +590,42 @@ a meeting with one tap. Neither should need app registrations, stored tokens or 
 no use for last-minute changes. Google also needs a computer to add it, once. The calendar service a
 member picks can read their shifts and task titles (NFR-S13). A task has no end time, so every
 meeting shows as an hour long.
+
+---
+
+## ADR-27 — Setup codes on screen while SMS isn't connected
+**Status:** Accepted (2026-12-30). The owner approved it so that staff can join before SMS works.
+**Context:** A new person sets their PIN with a one-time code, which goes by SMS. An SMS only reaches
+the person's own phone, so it also proves who they are. A code on a manager's screen doesn't: whoever
+reads it can log in as that person. And a phone number is one account in every organisation.
+**Decision:** While SMS isn't connected (`SMS_BACKEND=console`), inviting someone or resetting their
+PIN opens `/org/people/<id>/code/` with the message to pass on, by WhatsApp or by copying it. Once
+SMS is connected, the page shows nothing.
+- **Who may see a code** is one rule, `can(viewer, "pin.see_code", person)`. A code must never open
+  more than the viewer already has, so it is never shown for:
+  - someone who is, or was, also in another organisation;
+  - someone who runs the install (`is_staff`);
+  - an equal, a senior or yourself, once that person has a PIN. A newcomer's code may be shown to an
+    equal, because there is no account to take over yet.
+- **A PIN set with a code on screen opens one organisation only.** Otherwise a manager could invite a
+  stranger's number, set the PIN himself, and wait for another organisation to add that person.
+  `User.phone_confirmed` is true when the PIN was set with a code that only went by SMS
+  (`PinSetupToken.sent_by_sms`). Anyone else can't be added to a second organisation until SMS is
+  connected. Then their old PIN stops working, and they choose a new one with a code sent to their
+  phone.
+- The page reads the message from its `Notification`, so no new copy of the code is kept. Each time it
+  is shown is logged (`pin.code_shown`), and the page is never cached.
+- The bell no longer lists setup messages: it showed people their own code, so a minute at an unlocked
+  phone was enough to change its PIN.
+- The message and the login page now lead to `/pin/setup/`. Before, nothing did.
+
+**Alternatives:**
+- The manager chooses the PIN: then two people know it for good.
+- Show every code to any manager: they could take over the owner's account, or one in another
+  organisation.
+- Wait for SMS: nobody can join until then.
+
+**Consequences:** A manager could use a new person's code first. The log shows who saw it, and the
+person notices, because the code works only once. Someone with no senior in the organisation, such as
+the only owner, can't get a code this way. Until SMS works, they set a new PIN on the server with
+`manage.py changepassword <phone>`.

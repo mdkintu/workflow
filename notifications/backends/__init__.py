@@ -25,6 +25,12 @@ def get_backend(channel: Channel | str) -> NotificationBackend | None:
     return _instances[backend_name]
 
 
+def sms_is_connected() -> bool:
+    """False with the test backend, which accepts every message and delivers
+    none of them."""
+    return settings.SMS_BACKEND not in ("", "none", "console")
+
+
 def _build(name: str) -> NotificationBackend:
     if name == "console":
         from notifications.backends.console import ConsoleBackend

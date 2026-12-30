@@ -68,6 +68,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
     name = models.CharField(max_length=80, blank=True)
     must_set_pin = models.BooleanField(default=True)
+    phone_confirmed = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="They set their PIN with a code that only went to this phone (ADR-27).",
+    )
     failed_pin_attempts = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     preferred_channel = models.CharField(
@@ -97,6 +102,11 @@ class PinSetupToken(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="pin_setup_tokens")
     code_hash = models.CharField(max_length=128)
+    sent_by_sms = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="If not, a manager may have read the code on screen (ADR-27).",
+    )
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(

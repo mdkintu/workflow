@@ -70,6 +70,7 @@ Subclasses `AbstractBaseUser` + `PermissionsMixin`. `USERNAME_FIELD = "phone_e16
 | name | CharField(80) | |
 | password | (inherited) | **PIN hash** (Django hashers) |
 | must_set_pin | BooleanField default True | Forces the PIN setup screen |
+| phone_confirmed | BooleanField default False | They set their PIN with a code that only went by SMS (ADR-27) |
 | failed_pin_attempts | PositiveSmallIntegerField default 0 | Reset on success |
 | locked_until | DateTimeField null | Set after 5 failures (+15 min) |
 | preferred_channel | Choices `sms`/`whatsapp` default `sms` | |
@@ -82,7 +83,8 @@ Subclasses `AbstractBaseUser` + `PermissionsMixin`. `USERNAME_FIELD = "phone_e16
 |-------|------|-------|
 | id | UUID PK | |
 | user | → User CASCADE | |
-| code_hash | CharField(128) | 6-digit code, hashed; sent by SMS |
+| code_hash | CharField(128) | 6-digit code, hashed; sent by SMS, or shown on screen while SMS isn't connected (ADR-27) |
+| sent_by_sms | BooleanField default False | SMS was connected when the code was made |
 | expires_at | DateTimeField | +24 h |
 | used_at | DateTimeField null | |
 | created_by | → User SET_NULL null | The manager who triggered the reset |
@@ -515,6 +517,7 @@ Each action is one function in `organisations/permissions.py`:
 | `membership.invite` / `.deactivate` | all | locs, not Owners | — | — | — |
 | `membership.change_role` | all | locs, up to Supervisor | — | — | — |
 | `pin.reset` | all | locs | locs, Staff only | — | — |
+| `pin.see_code` (only while SMS isn't connected, ADR-27) | newcomers; people below | newcomers up to Manager; people below | Staff | — | — |
 | `location.manage`, `shift.manage` | all | locs | — | — | — |
 | `roster.view` | all | locs | locs | own shifts | ✅ (own) |
 | `roster.edit` | all | locs | — | — | — |
@@ -825,7 +828,7 @@ badge**, and a bottom tab bar (Tasks · Shifts · Me). The sync badge shows one 
   that scrolls horizontally, and it does so inside its own container, not the page.
 
 ### S2 / S3 (brief)
-- **S2 Set PIN:** asks for the 6-digit SMS code, then the new PIN twice.
+- **S2 Set PIN:** asks for the 6-digit setup code, then the new PIN twice.
 - **S3 Organisation picker:** a list of organisation names. Choosing one stores the active
   membership in the session.
 
@@ -881,6 +884,7 @@ badge**, and a bottom tab bar (Tasks · Shifts · Me). The sync badge shows one 
 | `/org/locations/`, `/org/shifts/` | GET/POST | organisations | Manager+ |
 | `/org/people/`, `/org/people/invite/` | GET/POST | organisations | Manager+ |
 | `/org/people/<uuid>/reset-pin/` | POST | accounts | Supervisor+ |
+| `/org/people/<uuid>/code/` | GET | the setup message to pass on, only while SMS isn't connected (ADR-27) | per `pin.see_code` |
 | `/org/settings/` | GET/POST | organisations | Owner |
 | `/media/p/<uuid>` · `/media/p/<uuid>/t` | GET | tasks: permission check → `X-Accel-Redirect` header to Caddy (`MEDIA_X_ACCEL`), or streamed by Django in dev mode | per `photo.view` + task visibility |
 | `/sw.js` | GET | static, header `Service-Worker-Allowed: /`, `Cache-Control: no-cache` | public |

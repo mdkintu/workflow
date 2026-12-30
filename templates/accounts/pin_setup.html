@@ -7,7 +7,7 @@
     <div class="card">
       <span class="empty-icon mb-4">{% icon "key-round" %}</span>
       <h1 class="page-title">{% translate "Set your PIN" %}</h1>
-      <p class="page-desc mb-6">{% translate "Enter the code you got by SMS and choose a PIN." %}</p>
+      <p class="page-desc mb-6">{% translate "Enter your setup code and choose a PIN." %}</p>
       {% if error %}
         <p role="alert" aria-live="polite" class="alert alert-danger mb-4">{% icon "triangle-alert" %}<span>{{ error }}</span></p>
       {% endif %}
@@ -18,7 +18,7 @@
           <input type="text" id="id_identifier" name="identifier" required autofocus class="input" placeholder="0772 123 456 or you@example.com">
         </div>
         <div>
-          <label for="id_code" class="label">{% translate "SMS code" %}</label>
+          <label for="id_code" class="label">{% translate "Setup code" %}</label>
           <input type="text" inputmode="numeric" pattern="[0-9]*" id="id_code" name="code" required maxlength="6" class="input mono">
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

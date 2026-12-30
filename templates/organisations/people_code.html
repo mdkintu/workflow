@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Setup code" %}{% endblock %}
+{% block content %}
+<div class="page page-narrow">
+  <a href="{% url 'organisations:people' %}" class="back-link">{% icon "arrow-left" size=18 %}{% translate "People" %}</a>
+  <div class="page-header mt-2">
+    <div>
+      <h1 class="page-title">{% blocktranslate with name=person.name %}Send {{ name }} their setup code{% endblocktranslate %}</h1>
+      <p class="page-desc">{% translate "SMS isn't connected yet, so pass this message on yourself." %}</p>
+    </div>
+  </div>
+
+  <section class="card space-y-4" x-data="{ copied: false }">
+    <p x-ref="message" class="text-heading break-words">{{ message.text }}</p>
+    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg btn-block">{% icon "send" %}{% translate "Send on WhatsApp" %}</a>
+    <button type="button" class="btn btn-secondary btn-block"
+            @click="navigator.clipboard.writeText($refs.message.textContent).then(() => copied = true)">
+      {% icon "copy" %}<span x-text="copied ? '{{ _("Copied")|escapejs }}' : '{{ _("Copy message")|escapejs }}'">{% translate "Copy message" %}</span></button>
+  </section>
+
+  <p class="alert alert-warning mt-6">{% icon "triangle-alert" %}<span>{% blocktranslate with name=person.name %}Send it only to {{ name }}. Anyone who has this code can log in as them.{% endblocktranslate %}</span></p>
+  <p class="mt-4">{% blocktranslate with until=message.expires_at|date:"D j M, H:i" %}The code works once, until {{ until }}. They open the link, enter their phone number and the code, and choose their own PIN.{% endblocktranslate %}</p>
+</div>
+{% endblock %}

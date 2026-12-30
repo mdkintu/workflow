@@ -45,6 +45,7 @@ _MIN_ROLE: dict[str, Role] = {
     "membership.deactivate": Role.MANAGER,
     "membership.change_role": Role.MANAGER,
     "pin.reset": Role.SUPERVISOR,
+    "pin.see_code": Role.SUPERVISOR,
     "location.manage": Role.MANAGER,
     "shift.manage": Role.MANAGER,
     "roster.view": Role.STAFF,
@@ -103,7 +104,28 @@ def can(membership: Any, action: str, obj: Any = None) -> bool:
         if membership.role == MembershipRole.SUPERVISOR and obj.role != MembershipRole.STAFF:
             return False
 
+    if action == "pin.see_code" and obj is not None:
+        return _may_see_code(membership, obj)
+
     return True
+
+
+def _may_see_code(viewer: Any, person: Any) -> bool:
+    """Who may be shown a PIN setup code (ADR-27). By SMS it only reaches the
+    person themself, but whoever reads it on screen can log in as them. So it
+    must never open more than the viewer already has."""
+    from organisations.models import Membership
+
+    if person.user.is_staff or person.user.is_superuser:  # they run the whole install
+        return False
+    # A phone number is one account in every organisation. `.unscoped` because
+    # that is the question; only whether another one exists is used.
+    if Membership.unscoped.filter(user=person.user).exclude(id=person.id).exists():
+        return False
+    theirs, mine = Role.from_value(person.role), Role.from_value(viewer.role)
+    if person.user.must_set_pin:  # new, so there is no account to take over yet
+        return theirs <= mine and can(viewer, "pin.reset", person)
+    return theirs < mine
 
 
 def location_scope(membership: Any) -> list | None:

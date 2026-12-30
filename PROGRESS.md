@@ -4,9 +4,11 @@
 - **Live:** https://workflow.tergym.com, reinstalled on 2026-12-30. One owner account, no demo data.
 - **Done:** the six MVP features (Auth, Tasks, Recurring checklists, Manager dashboard,
   Notifications, Offline PWA + sync), the redesign, self-tasks, the nightly backup script, the
-  calendar link, and Join buttons for Zoom, Google Meet and Teams links.
-- **Checks:** 519 tests and the 3 end-to-end tests pass. ruff is clean, no migrations are missing.
-- **The big gap:** SMS is still in test mode, so new staff can't receive their PIN codes.
+  calendar link, Join buttons for Zoom, Google Meet and Teams links, and setup codes on the
+  manager's screen while SMS isn't connected.
+- **Checks:** 552 tests and the 3 end-to-end tests pass. ruff is clean, no migrations are missing.
+- **The big gap:** SMS is still in test mode. New staff can join, because their setup code is passed on
+  by hand (ADR-27), but no reminders or overdue alerts go out.
 
 ## Redesign (2026-09-29, after Feature 6)
 - Owner's decisions, recorded as ADR-19 (design system, Google Fonts, dark mode), ADR-20 (Lucide
@@ -61,22 +63,20 @@
   backup of it existed. A second DNS record was also sending visitors to the Namecheap hosting.
 
 ## What's left
-1. SMS through Africa's Talking. Staff can't join until they can get a PIN code. Start without our
+1. SMS through Africa's Talking, for reminders, overdue alerts and setup codes. Start without our
    own sender ID (Q15): their price list has it at UGX 250,000 a month on MTN, plus UGX 250,000 once
    on Airtel. Ask them first whether their default sender name works in Uganda.
-2. Suggested, waiting for the owner's yes: show a new person's PIN code on the manager's screen until
-   SMS works.
-3. Cross-organisation tests for the sync endpoints (`/api/sync/pull`, `push`, `photos`) in
+2. Cross-organisation tests for the sync endpoints (`/api/sync/pull`, `push`, `photos`) in
    `tests/tenancy/`, which CLAUDE.md requires. They exist only in `tests/test_sync_*.py`.
-4. Before real data: a legal check on data protection (NFR-S7).
-5. The owner's review of Feature 6, the redesign, self-tasks, the calendar link and the Join
+3. Before real data: a legal check on data protection (NFR-S7).
+4. The owner's review of Feature 6, the redesign, self-tasks, the calendar link and the Join
    buttons. The calendar link has not been tried in a real Google or Apple account yet.
-6. The approved features, one at a time (ADR-24): email notifications, notification settings and the
+5. The approved features, one at a time (ADR-24): email notifications, notification settings and the
    weekly team report.
-7. Only if the owner wants it: creating Zoom meetings from WorkFlow (ADR-26). It needs an app in his
+6. Only if the owner wants it: creating Zoom meetings from WorkFlow (ADR-26). It needs an app in his
    Zoom account.
-8. With the client: target market, pricing, pilot sites and who pays for SMS.
-9. Small: on a 360 px phone the task page is 4 px too wide for people who can edit it, because "Edit
+7. With the client: target market, pricing, pilot sites and who pays for SMS.
+8. Small: on a 360 px phone the task page is 4 px too wide for people who can edit it, because "Edit
    or reassign" and "Cancel task" don't wrap.
 
 ## Key decisions (the details are in docs/03 ADRs and docs/04)
@@ -193,6 +193,7 @@ sync. Settings are in `workflow/settings/{base,dev,prod}`.
 8. Self-tasks (F1.7, ADR-23): anyone can give themselves a task, once or repeating.
 9. Nightly encrypted backups with a monthly restore test (ADR-25, `scripts/nightly-backup.sh`).
 10. Calendar link (F1.8) and Join buttons for Zoom, Google Meet and Teams links (F1.9), both ADR-26.
+11. Setup codes on the manager's screen while SMS isn't connected (X.2, ADR-27).
 
 **Next:** see "What's left" above. No features are planned beyond ADR-24. Anything new has to be on
 the MVP list; otherwise ask first.

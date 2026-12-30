@@ -131,3 +131,12 @@ def test_changing_my_calendar_link_leaves_every_other_link_alone(org_a, org_b, l
 
     left = set(CalendarLink.unscoped.values_list("token", flat=True))
     assert left == {other.token, colleague.token}
+
+
+def test_a_setup_code_is_not_shown_to_another_organisation(org_a, org_b, login_as):
+    person = MembershipFactory(organisation=org_a, role="staff", user__must_set_pin=True)
+    login_as(MembershipFactory(organisation=org_a, role="owner")).post(
+        f"/org/people/{person.id}/reset-pin/"
+    )
+    stranger = login_as(MembershipFactory(organisation=org_b, role="owner"))
+    assert stranger.get(f"/org/people/{person.id}/code/").status_code == 404

@@ -26,8 +26,12 @@ TARGET_URLS = {"task": "tasks:detail", "run": "checklists:run"}
 
 
 def _recent(membership: Membership, now: datetime):
-    return Notification.objects.filter(recipient=membership, created_at__gte=now - WINDOW).exclude(
-        status=NotificationStatus.SUPPRESSED
+    # A setup code is for someone who can't log in yet. Here it would let anyone
+    # at a logged-in phone change that person's PIN (ADR-27).
+    return (
+        Notification.objects.filter(recipient=membership, created_at__gte=now - WINDOW)
+        .exclude(status=NotificationStatus.SUPPRESSED)
+        .exclude(kind=NotificationKind.PIN_SETUP)
     )
 
 

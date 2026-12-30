@@ -68,5 +68,15 @@ def login_as(client):
 
 
 @pytest.fixture
+def sms_connected(settings, monkeypatch):
+    """The real SMS setting, without the network: messages go to console.outbox."""
+    from notifications import backends
+    from notifications.backends.console import ConsoleBackend
+
+    settings.SMS_BACKEND = "africastalking"
+    monkeypatch.setitem(backends._instances, "africastalking", ConsoleBackend())
+
+
+@pytest.fixture
 def manager_membership(org_a):
     return MembershipFactory(organisation=org_a, role="manager")

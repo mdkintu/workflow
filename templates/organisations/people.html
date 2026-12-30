@@ -46,7 +46,7 @@
     <div class="card empty-state">
       <span class="empty-icon">{% icon "users" %}</span>
       <p class="empty-title">{% translate "No one here yet." %}</p>
-      <p class="empty-text">{% translate "Invite your team; they get an SMS to set a PIN." %}</p>
+      <p class="empty-text">{% translate "Invite your team. Each person sets their own PIN." %}</p>
       <a href="{% url 'organisations:people-invite' %}" class="btn btn-primary mt-2">{% icon "plus" %}{% translate "Invite" %}</a>
     </div>
   {% endif %}
