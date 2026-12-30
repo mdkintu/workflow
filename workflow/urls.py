@@ -8,6 +8,7 @@ from workflow import views
 
 urlpatterns = [
     path("", views.home_redirect, name="home"),
+    path("start/", views.after_login, name="after-login"),
     path("app/", views.app_shell, name="app-shell"),
     path("setup/", views.setup_page, name="setup"),
     path("sw.js", views.service_worker, name="service-worker"),

@@ -47,6 +47,15 @@ def home_redirect(request: HttpRequest):
     return redirect("accounts:login")
 
 
+def after_login(request: HttpRequest):
+    """Staff start in the offline field app: opening it once is what puts their
+    work on the phone. Everyone else starts on the task list."""
+    membership = getattr(request, "membership", None)
+    if membership is not None and membership.role == "staff":
+        return redirect("app-shell")
+    return redirect("tasks:list")
+
+
 def field_strings() -> dict:
     """The field app's user-facing text, translated here (app.js reads it)."""
     return {

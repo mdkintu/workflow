@@ -840,6 +840,7 @@ badge**, and a bottom tab bar (Tasks · Shifts · Me). The sync badge shows one 
 | `/tasks/my/` | GET | "My tasks today" — online version of S4, for every role. Staff land on the offline field app (`/app/`) from `/` | any member |
 | `/tasks/` | GET | tasks list, filters `?bucket=&loc=&day=` (HTMX swaps the rows); `?view=board` shows the kanban board (F1.6) | Supervisor+ |
 | `/tasks/new/`, `/tasks/<uuid>/edit/` | GET/POST | create; edit and reassign are the same form (done/cancelled → 409) | Supervisor+ |
+| `/start/` | GET | where login and PIN setup lead: staff to `/app/`, everyone else to `/tasks/` | any |
 | `/tasks/new/self/` | GET/POST | a task for yourself, once or repeating (F1.7) | any (`task.create_self`) |
 | `/tasks/<uuid>/stop-repeating/` | POST | ends a repeating self-task | its creator, or whoever may cancel the task |
 | `/tasks/<uuid>/` | GET | task detail: status, actions, photos, comments | anyone the task is visible to |
