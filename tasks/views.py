@@ -28,7 +28,7 @@ from checklists.models import OPEN_RUN_STATUSES, ChecklistRun, ChecklistRunStatu
 from organisations.models import Location, Membership, Shift, ShiftAssignment
 from organisations.permissions import Role, can, role_required
 from tasks import services
-from tasks.forms import FLAG_REASONS, TaskForm
+from tasks.forms import FLAG_REASONS, SelfTaskRecurringForm, TaskForm
 from tasks.models import OPEN_STATUSES, Task, TaskComment, TaskPhoto, TaskStatus
 from tasks.photos import PhotoError, photo_response, store_task_photo
 from tasks.transitions import Action, allowed_actions, apply
@@ -46,7 +46,11 @@ def _is_htmx(request: HttpRequest) -> bool:
 def _get_visible_task(request: HttpRequest, task_id: UUID) -> Task:
     task = get_object_or_404(
         Task.objects.select_related(
-            "location", "assignee_membership__user", "assignee_shift", "created_by__user"
+            "location",
+            "assignee_membership__user",
+            "assignee_shift",
+            "created_by__user",
+            "recurrence_rule",
         ),
         pk=task_id,
     )
@@ -350,7 +354,11 @@ def task_detail(request: HttpRequest, task_id: UUID) -> HttpResponse:
     return render(
         request,
         "tasks/task_detail.html",
-        {**_panel_context(request, task), **comments_context(request, task)},
+        {
+            **_panel_context(request, task),
+            **comments_context(request, task),
+            "can_stop_repeating": services.can_stop_repeating(request.membership, task),
+        },
     )
 
 
@@ -461,43 +469,30 @@ def photo_file(request: HttpRequest, photo_id: UUID, thumb: bool = False) -> Htt
 
 @login_required
 def task_create_self(request: HttpRequest) -> HttpResponse:
-    """Staff creates a one-off task for themselves. Auto-assigns to current
-    person and uses the organisation's default location."""
-    from tasks.forms import SelfTaskRecurringForm
-
+    """F1.7: a one-off or repeating task for yourself (ADR-23)."""
     membership = request.membership
     if not can(membership, "task.create_self"):
         raise PermissionDenied
 
-    if request.method == "POST":
-        form = SelfTaskRecurringForm(request.POST, membership=membership)
-        if form.is_valid():
-            # Create the one-off self-task
-            fields = form.task_fields()
-            task = Task.objects.create(created_by=membership, **fields)
-            messages.success(request, _("Task created"))
-
-            # If recurring, create the rule and first occurrence
-            if form.cleaned_data.get("recurs"):
-                from tasks.models import TaskRecurrenceRule
-
-                rule = TaskRecurrenceRule.objects.create(
-                    organisation=membership.organisation,
-                    created_by=membership,
-                    **form.rule_fields(),
-                )
-                task.recurrence_rule = rule
-                task.occurrence_start = timezone.now().replace(
-                    hour=int(form.cleaned_data["due_time"].hour),
-                    minute=int(form.cleaned_data["due_time"].minute),
-                    second=0,
-                    microsecond=0,
-                )
-                task.save()
-
-            return redirect("tasks:list", bucket="open")
-
-    else:
-        form = SelfTaskRecurringForm(membership=membership)
-
+    form = SelfTaskRecurringForm(
+        request.POST or None, membership=membership, initial={"due_date": timezone.localdate()}
+    )
+    if request.method == "POST" and form.is_valid():
+        task = services.create_self_task(
+            actor=membership,
+            data=form.cleaned_data,
+            location=form.location,
+            rule=form.rule_fields(),
+        )
+        messages.success(request, _("Task created."))
+        return redirect("tasks:detail", task_id=task.id)
     return render(request, "tasks/task_form_self.html", {"form": form})
+
+
+@login_required
+@require_POST
+def task_stop_repeating(request: HttpRequest, task_id: UUID) -> HttpResponse:
+    task = _get_visible_task(request, task_id)
+    services.stop_repeating(actor=request.membership, task=task)
+    messages.success(request, _("This task won't repeat any more."))
+    return redirect("tasks:detail", task_id=task.id)

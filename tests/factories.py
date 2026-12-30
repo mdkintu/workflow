@@ -208,6 +208,7 @@ class TaskRecurrenceRuleFactory(TenantDjangoModelFactory):
 
     organisation = factory.SubFactory(OrganisationFactory)
     created_by = factory.SubFactory(MembershipFactory, organisation=PARENT_ORG)
+    title = "Repeating task"
     kind = TaskRecurrenceRule.DAILY
     times = [[7, 0]]
     starts_on = factory.LazyFunction(timezone.localdate)

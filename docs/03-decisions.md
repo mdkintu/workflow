@@ -473,3 +473,46 @@ service worker installing.
 **Consequences:** One new Python dependency and no new environment variables. The bundled
 Caddyfile keeps its `/static/*` route, so a LAN install behaves as before. Photos are not covered:
 they still need a proxy that handles `X-Accel-Redirect`, or `MEDIA_X_ACCEL=false`.
+
+---
+
+## ADR-23 — Repeating self-tasks use their own rule and the checklist generator's approach
+**Status:** Accepted (2026-12-30)
+**Context:** Self-tasks were added on 2026-10-09 without an ADR. Saving one crashed, a repeat rule
+did not store what to create, nothing generated later occurrences, and nothing could stop a
+repeat.
+**Decision:**
+- `tasks.TaskRecurrenceRule` holds the title, details, photo and reminder settings as well as the
+  schedule. The person who creates it is always the assignee.
+- `tasks/generator.py` creates tasks up to 48 h ahead every 15 minutes, as ADR-08 does for
+  checklists. A unique constraint on (`recurrence_rule`, `occurrence_start`) makes it idempotent.
+- The first task is always on the day the person chose, however far ahead that is.
+- Stopping sets `is_active=False`. It does not cancel tasks that already exist, because only
+  `tasks/transitions.py` changes a status and Staff may not cancel.
+
+**Alternatives:** Reusing `checklists.RecurrenceRule`: it belongs to a template, and a self-task
+has none. Creating the next task when the last one is completed: one missed task would end the
+series.
+**Consequences:** One more Beat job. Migration `tasks/0006` drops the limit of one rule per person
+per start date. `shift_start` stays in the model but the form does not offer it.
+
+---
+
+## ADR-24 — Scope change: email, notification settings, weekly report, calendar link
+**Status:** Accepted (2026-12-30). Product decision by the project owner. Not built yet.
+**Context:** The owner asked for ideas from Upwork (notifications, email) and Robin (analytics,
+calendars), plus Zoom. Those products serve office and remote workers; ours are shift staff with
+low-end phones and costly data.
+**Decision:** Add F5.7, F5.8, F3.4 and F1.8, built one at a time in that order.
+- **Email** is another channel behind `NotificationBackend` (ADR-10), using Django's own SMTP
+  support with settings from the environment. It is off unless configured.
+- **Weekly report** counts the team's work. It needs one small unsynced table of active days,
+  because `MemberActivity` keeps only the last-seen time.
+- **Calendar** is an iCalendar feed at a secret, replaceable URL. There is no Google or Microsoft
+  sign-in and no two-way sync.
+- **Zoom is not integrated.** A meeting link can be pasted into a task.
+
+**Alternatives:** Google/Microsoft calendar APIs and the Zoom API: each needs app registration,
+stored tokens and upkeep, for staff who would rarely use them.
+**Consequences:** §7 of the requirements now lists these as the only exceptions. Email addresses
+and message text go to the email provider when it is enabled (NFR-S13).

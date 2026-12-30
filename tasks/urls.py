@@ -13,6 +13,7 @@ urlpatterns = [
     path("partials/assignees", views.assignee_options, name="assignees"),
     path("<uuid:task_id>/", views.task_detail, name="detail"),
     path("<uuid:task_id>/edit/", views.task_edit, name="edit"),
+    path("<uuid:task_id>/stop-repeating/", views.task_stop_repeating, name="stop-repeating"),
     path("<uuid:task_id>/photos/", views.task_photo_upload, name="photos"),
     path("<uuid:task_id>/comments/", views.comment_add, name="comment-add"),
     path(

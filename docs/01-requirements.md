@@ -37,6 +37,10 @@ retail and security only illustrate a point.
 Added by product decision on 2026-09-29 (ADR-21): the task board (F1.6), people activity
 cards (X.5) and the in-app notification list (F5.6). The look and feel is ADR-19/ADR-20.
 
+Added by product decision on 2026-12-30: self-tasks (F1.7, ADR-23), and four items that are
+**approved but not built yet** (ADR-24): email notifications (F5.7), personal notification
+settings (F5.8), a weekly team report (F3.4) and a read-only calendar link (F1.8).
+
 Anything not on this list is out of scope (see §7).
 
 ---
@@ -194,6 +198,21 @@ board so I can see at a glance what is waiting, in progress, flagged and done.*
   no photo is required; Resolve a flag). "Send back" on a done card opens the task to give a
   reason. Nothing can be dragged, and nothing moves backwards.
 
+**F1.7 Self-tasks** (ADR-23) — *As any member, I want to give myself a task, once or repeating,
+so my own routine work is on the same list.*
+- The task is assigned to me, at my linked location, or the organisation's first location if I
+  have none.
+- It can repeat daily or on chosen weekdays, with an optional last day. The next tasks appear up
+  to 48 h ahead, so they are on the phone when it goes offline.
+- I can stop my own repeating task; so can anyone who may cancel it. Tasks already on the list
+  stay there.
+- Someone who is deactivated gets no more tasks.
+
+**F1.8 Calendar link** (ADR-24, not built yet) — *As any member, I want my shifts and tasks in
+my phone's calendar.*
+- A private link that a calendar app can subscribe to. Read-only: nothing comes back.
+- It shows only my own shifts and tasks. I can replace the link, which stops the old one.
+
 ### F2 — Recurring checklists
 
 **F2.1 Create a checklist template** — *As a Manager, I want to define a checklist once and
@@ -249,6 +268,13 @@ work at a glance.*
 - Given staff completed work offline before the due time but it synced after, then it counts
   as **done on time** and is labelled "synced late" (see the time rules in the architecture
   document).
+
+**F3.4 Weekly team report** (ADR-24, not built yet) — *As a Manager or Owner, I want a short
+weekly summary so I can see whether the team is using WorkFlow and keeping up.*
+- Active staff, tasks done, done on time, overdue and flagged, compared with the week before.
+- Totals for the team and each location. It never ranks or scores individuals.
+- It says that offline staff only count as active once they have synced.
+- Managers with linked locations see only those locations.
 
 ### F4 — Comments on tasks
 
@@ -312,6 +338,17 @@ alerts that were sent to me, in the app as well as by SMS.*
   (at most 20). A red dot shows when there is one I have not seen yet.
 - Opening the list marks everything in it as seen. SMS/WhatsApp delivery is unchanged.
 - I never see anyone else's notifications, including other organisations'.
+
+**F5.7 Email notifications** (ADR-24, not built yet) — *As a Manager or Owner, I want
+notifications by email so we spend less on SMS.*
+- Email is an extra channel for people who have an address. SMS stays the default, and staff
+  never need an email address.
+- Several notifications close together arrive as one email.
+
+**F5.8 Notification settings** (ADR-24, not built yet) — *As any member, I want to choose how
+each kind of notification reaches me.*
+- SMS, email or in-app only, for each kind. The rule in F5.5 still holds: Managers cannot turn
+  off overdue escalations.
 
 ### Cross-cutting: accounts and organisations
 
@@ -392,7 +429,7 @@ before launch.*
 | NFR-S10 | **Breach handling:** there is a documented procedure to notify the PDPO and affected organisations without delay. Logs contain enough detail to tell which organisation and which data were affected. |
 | NFR-S11 | **Audit log:** changes to users, roles, PINs, tasks (status/assignee/due), templates and settings record who, what and when. Owners can see the audit log. |
 | NFR-S12 | Photos are served only to logged-in users of the owning organisation. File URLs are not guessable and are checked on every request. |
-| NFR-S13 | Data stays on the host we deploy to (the LAN server for the MVP). The only outbound calls are to the SMS/WhatsApp provider (phone number + message text), if enabled the off-site backup target (Q11), and — from users' browsers — Google Fonts (ADR-19). |
+| NFR-S13 | Data stays on the host we deploy to (the LAN server for the MVP). The only outbound calls are to the SMS/WhatsApp provider (phone number + message text), if enabled the email provider (address + message text, F5.7), if enabled the off-site backup target (Q11), and — from users' browsers — Google Fonts (ADR-19). |
 
 ### 6.4 Reliability, backups and operations
 | ID | Requirement |
@@ -423,10 +460,10 @@ These items are from the pitch or are commonly requested, and they are **deliber
 excluded**. Adding any of them needs an explicit product decision and an ADR.
 
 - **Full calendar** (shared calendars, meetings, milestones, calendar views). Rosters and due
-  times are all the time management we need.
+  times are all the time management we need. The one exception is the read-only link in F1.8.
 - **Document storage and sharing** (file libraries, attachments other than proof and comment
   photos, versioning).
-- **Video**: recording, upload, calls or meetings.
+- **Video**: recording, upload, calls or meetings. This includes a Zoom integration (ADR-24).
 - **General messaging**: group chats, direct messages, channels, broadcast announcements,
   read receipts, typing indicators. Only comments on a task or run are allowed.
 - **Third-party integrations**: payroll, HR, hotel PMS, POS, accounting, Google/Microsoft
@@ -438,7 +475,7 @@ excluded**. Adding any of them needs an explicit product decision and an ADR.
   must still **stay deployable to a public VPS through configuration only** (NFR-R8), but doing
   that deployment is not an MVP deliverable.
 - Self-service sign-up and billing or payments.
-- Advanced analytics, charts beyond the dashboard counts, scheduled reports.
+- Advanced analytics, charts beyond the dashboard counts, scheduled reports other than F5.4 and F3.4.
 - Multi-language UI at launch (prepared, not delivered).
 - Customer or guest-facing features.
 

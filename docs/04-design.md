@@ -513,6 +513,7 @@ Each action is one function in `organisations/permissions.py`:
 | `template.manage` (templates, items, rules) | all | locs | — | — | — |
 | `task.view` | all | locs | locs | mine | ✅ (mine) |
 | `task.create` / `task.edit` | all | locs | locs | — | — |
+| `task.create_self` | mine | mine | mine | mine | — |
 | `task.cancel` | all | locs | locs | — | — |
 | `task.start` / `task.complete` | all | locs | locs | mine | ✅ |
 | `task.flag` (raise a problem) | all | locs | locs | mine | ✅ |
@@ -839,6 +840,8 @@ badge**, and a bottom tab bar (Tasks · Shifts · Me). The sync badge shows one 
 | `/tasks/my/` | GET | "My tasks today" — online version of S4, for every role. Staff land on the offline field app (`/app/`) from `/` | any member |
 | `/tasks/` | GET | tasks list, filters `?bucket=&loc=&day=` (HTMX swaps the rows); `?view=board` shows the kanban board (F1.6) | Supervisor+ |
 | `/tasks/new/`, `/tasks/<uuid>/edit/` | GET/POST | create; edit and reassign are the same form (done/cancelled → 409) | Supervisor+ |
+| `/tasks/new/self/` | GET/POST | a task for yourself, once or repeating (F1.7) | any (`task.create_self`) |
+| `/tasks/<uuid>/stop-repeating/` | POST | ends a repeating self-task | its creator, or whoever may cancel the task |
 | `/tasks/<uuid>/` | GET | task detail: status, actions, photos, comments | anyone the task is visible to |
 | `/tasks/<uuid>/start/`, `/complete/`, `/flag/` | POST (HTMX) | transitions T2–T5 (HTMX returns the updated panel) | per §2 (Staff: "mine") |
 | `/tasks/<uuid>/cancel/` | POST | tasks | Supervisor+ |

@@ -61,7 +61,9 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     phone_e164 = models.CharField(max_length=16, unique=True)
-    email = models.EmailField(
+    # null=True is intentional: the unique index (migration 0002) skips NULLs,
+    # so any number of people can have no email.
+    email = models.EmailField(  # noqa: DJ001
         null=True, blank=True, help_text="Optional email for login (in addition to phone)"
     )
     name = models.CharField(max_length=80, blank=True)

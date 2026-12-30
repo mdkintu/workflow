@@ -14,6 +14,9 @@ is the original broad pitch; **it is not the spec**. The spec is `docs/01-requir
 3. **Manager dashboard:** done / overdue / flagged, by staff, shift and location.
 4. **Comments on tasks or checklist runs** (no general chat).
 5. **SMS/WhatsApp reminders and overdue alerts.**
+6. **Added 2026-12-30 (ADR-23, ADR-24):** self-tasks; then, approved but not built yet, email
+   notifications, personal notification settings, a weekly team report and a read-only calendar
+   link. No Zoom, and no two-way calendar sync.
 
 Plus the supporting pieces those five need: multi-tenant organisations; the Owner, Manager,
 Supervisor and Staff roles; phone + PIN login; an offline PWA with sync; local hosting.

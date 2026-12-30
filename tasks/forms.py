@@ -20,6 +20,7 @@ from django.utils.translation import gettext_lazy as _
 from organisations.models import Location, Membership, MembershipLocation, Shift
 from organisations.permissions import Role, has_role
 from tasks.models import Task
+from tasks.services import default_location
 
 ASSIGN_PERSON, ASSIGN_SHIFT, ASSIGN_LOCATION = "person", "shift", "location"
 REMINDER_CHOICES = [
@@ -194,23 +195,10 @@ class SelfTaskForm(forms.Form):
                 self.add_error("due_date", _("The due time is in the past."))
             data["due_at"] = due_at
 
+        self.location = default_location(self.membership)
+        if self.location is None:
+            self.add_error(None, _("Ask a manager to add a location first."))
         return data
-
-    def task_fields(self) -> dict[str, Any]:
-        """Return Task field values for a self-task."""
-        data = self.cleaned_data
-        return {
-            "title": data["title"],
-            "description": data["description"],
-            "location": self.membership.organisation.locations.first(),
-            "assignee_membership": self.membership,
-            "assignee_shift": None,
-            "assignee_location": False,
-            "shift_date": None,
-            "due_at": data["due_at"],
-            "photo_required": data["photo_required"],
-            "reminder_lead_min": data["reminder_lead_min"],
-        }
 
 
 class SelfTaskRecurringForm(SelfTaskForm):
@@ -247,22 +235,26 @@ class SelfTaskRecurringForm(SelfTaskForm):
         if data.get("recurs"):
             if not data.get("kind"):
                 self.add_error("kind", _("Choose frequency"))
-            if data.get("kind") == self.WEEKLY and not data.get("weekdays"):
-                self.add_error("weekdays", _("Choose at least one day"))
+            start = data.get("due_date")
+            if data.get("kind") == self.WEEKLY:
+                if not data.get("weekdays"):
+                    self.add_error("weekdays", _("Choose at least one day"))
+                elif start and str(start.weekday()) not in data["weekdays"]:
+                    self.add_error("due_date", _("The due date must be one of the chosen days."))
+            if start and data.get("ends_on") and data["ends_on"] < start:
+                self.add_error("ends_on", _("It can't stop before it starts."))
 
         return data
 
-    def rule_fields(self) -> dict[str, Any]:
-        """Return TaskRecurrenceRule field values."""
-        from tasks.models import TaskRecurrenceRule
-
+    def rule_fields(self) -> dict[str, Any] | None:
+        """The schedule part of a TaskRecurrenceRule; None for a one-off."""
         data = self.cleaned_data
         if not data.get("recurs"):
-            return {}
-
+            return None
+        weekly = data["kind"] == self.WEEKLY
         return {
             "kind": data["kind"],
-            "weekdays": [int(d) for d in data.get("weekdays", [])],
+            "weekdays": [int(d) for d in data["weekdays"]] if weekly else [],
             "starts_on": data["due_date"],
             "ends_on": data.get("ends_on"),
             "times": [[data["due_time"].hour, data["due_time"].minute]],

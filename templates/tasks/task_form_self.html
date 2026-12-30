@@ -10,7 +10,8 @@
     <p class="page-desc">{% translate "Create a one-off or repeating task for yourself." %}</p>
   </div>
 
-  <form method="post" class="space-y-6 max-w-2xl">
+  {% if form.non_field_errors %}<p role="alert" class="alert alert-danger mb-4">{% icon "triangle-alert" %}<span>{{ form.non_field_errors|join:" " }}</span></p>{% endif %}
+  <form method="post" class="space-y-6 max-w-2xl" x-data="{ recurs: {{ form.recurs.value|yesno:'true,false' }}, kind: '{{ form.kind.value|default:'daily'|escapejs }}' }">
     {% csrf_token %}
 
     {# Title #}
@@ -35,7 +36,7 @@
     <div class="grid grid-cols-2 gap-4">
       <div>
         <label for="id_due_date" class="label">{% translate "Due date" %}</label>
-        <input type="date" name="due_date" id="id_due_date" required value="{{ form.due_date.value|default:'' }}" class="input {% if form.due_date.errors %}is-error{% endif %}">
+        <input type="date" name="due_date" id="id_due_date" required value="{{ form.due_date.value|date:'Y-m-d'|default:form.due_date.value|default:'' }}" class="input {% if form.due_date.errors %}is-error{% endif %}">
         {% for e in form.due_date.errors %}
           <p class="field-error">{% icon "triangle-alert" size=14 %}{{ e }}</p>
         {% endfor %}
@@ -50,20 +51,17 @@
     </div>
 
     {# Photo Required #}
-    <div class="flex items-center">
-      <input type="checkbox" name="photo_required" id="id_photo_required" value="true" {% if form.photo_required.value %}checked{% endif %} class="checkbox">
-      <label for="id_photo_required" class="ml-2">{% translate "Photo required" %}</label>
-    </div>
+    <label class="check">
+      <input type="checkbox" name="photo_required" {% if form.photo_required.value %}checked{% endif %}> {% icon "camera" size=18 class="text-faint" %}{% translate "Photo required" %}
+    </label>
 
     {# Reminder #}
     <div>
       <label for="id_reminder_lead_min" class="label">{% translate "Reminder" %}</label>
       <select name="reminder_lead_min" id="id_reminder_lead_min" class="input">
-        <option value="">{% translate "None" %}</option>
-        <option value="15" {% if form.reminder_lead_min.value == '15' %}selected{% endif %}>{% translate "15 minutes before" %}</option>
-        <option value="30" {% if form.reminder_lead_min.value == '30' %}selected{% endif %}>{% translate "30 minutes before" %}</option>
-        <option value="60" {% if form.reminder_lead_min.value == '60' %}selected{% endif %}>{% translate "1 hour before" %}</option>
-        <option value="1440" {% if form.reminder_lead_min.value == '1440' %}selected{% endif %}>{% translate "1 day before" %}</option>
+        {% for value, label in form.fields.reminder_lead_min.choices %}
+          <option value="{{ value }}" {% if value|stringformat:"s" == form.reminder_lead_min.value|default_if_none:""|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
       </select>
     </div>
 
@@ -71,34 +69,36 @@
     <fieldset class="border-t pt-6">
       <legend class="text-lg font-semibold mb-4">{% translate "Repeating" %}</legend>
 
-      <div class="flex items-center mb-4">
-        <input type="checkbox" name="recurs" id="id_recurs" {% if form.recurs.value %}checked{% endif %} class="checkbox">
-        <label for="id_recurs" class="ml-2">{% translate "Repeating task" %}</label>
-      </div>
+      <label class="check mb-4">
+        <input type="checkbox" name="recurs" x-model="recurs" {% if form.recurs.value %}checked{% endif %}> {% translate "Repeating task" %}
+      </label>
 
-      <div id="recurring-options" style="display: none;">
+      <div x-show="recurs" {% if not form.recurs.value %}style="display: none;"{% endif %}>
         {# Kind #}
         <div class="mb-4">
           <label for="id_kind" class="label">{% translate "Frequency" %}</label>
-          <select name="kind" id="id_kind" class="input">
-            <option value="">---</option>
-            <option value="daily" {% if form.kind.value == 'daily' %}selected{% endif %}>{% translate "Daily" %}</option>
-            <option value="weekly" {% if form.kind.value == 'weekly' %}selected{% endif %}>{% translate "Weekly" %}</option>
+          <select name="kind" id="id_kind" class="input" x-model="kind">
+            {% for value, label in form.fields.kind.choices %}
+              <option value="{{ value }}" {% if form.kind.value == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
           </select>
+          {% for e in form.kind.errors %}<p class="field-error">{% icon "triangle-alert" size=14 %}{{ e }}</p>{% endfor %}
         </div>
 
         {# Weekdays #}
-        <div class="mb-4">
+        <div class="mb-4" x-show="kind === 'weekly'">
           <p class="label">{% translate "Days" %}</p>
-          <div class="space-y-2">
-            {{ form.weekdays }}
+          <div class="choice-grid">
+            {% for box in form.weekdays %}<label class="check">{{ box.tag }} {{ box.choice_label }}</label>{% endfor %}
           </div>
+          {% for e in form.weekdays.errors %}<p class="field-error">{% icon "triangle-alert" size=14 %}{{ e }}</p>{% endfor %}
         </div>
 
         {# Ends On #}
         <div>
           <label for="id_ends_on" class="label">{% translate "Stops on" %}</label>
-          <input type="date" name="ends_on" id="id_ends_on" value="{{ form.ends_on.value|default:'' }}" class="input">
+          <input type="date" name="ends_on" id="id_ends_on" value="{{ form.ends_on.value|default:'' }}" class="input {% if form.ends_on.errors %}is-error{% endif %}">
+          {% for e in form.ends_on.errors %}<p class="field-error">{% icon "triangle-alert" size=14 %}{{ e }}</p>{% endfor %}
         </div>
       </div>
     </fieldset>
@@ -110,10 +110,4 @@
     </div>
   </form>
 </div>
-
-<script>
-document.querySelector('[name="recurs"]').addEventListener('change', function() {
-  document.getElementById('recurring-options').style.display = this.checked ? 'block' : 'none';
-});
-</script>
 {% endblock %}

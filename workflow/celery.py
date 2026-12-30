@@ -21,6 +21,11 @@ app.conf.beat_schedule = {
         "task": "checklists.tasks.generate_checklist_runs",
         "schedule": crontab(minute="*/15"),
     },
+    # ADR-23: repeating self-tasks, same horizon and guarantees.
+    "tasks-generate-recurring": {
+        "task": "tasks.tasks.generate_recurring_tasks",
+        "schedule": crontab(minute="*/15"),
+    },
     # docs/02-architecture.md §5: both idempotent, both every minute.
     "notifications-scan-due": {
         "task": "notifications.tasks.scan_due",

@@ -15,6 +15,13 @@
   </div>
   {% if task.description %}<p class="whitespace-pre-line mb-6">{{ task.description }}</p>{% endif %}
   <div id="task-panel" class="card">{% include "tasks/_panel.html" %}</div>
+  {% if can_stop_repeating %}
+    <form method="post" action="{% url 'tasks:stop-repeating' task.id %}" class="card mt-6">
+      {% csrf_token %}
+      <p class="mb-4">{% translate "This task repeats. Stopping keeps the tasks already on the list." %}</p>
+      <button type="submit" class="btn btn-secondary">{% icon "x" %}{% translate "Stop repeating" %}</button>
+    </form>
+  {% endif %}
   <div id="comments" class="card mt-6">{% include "tasks/_comments.html" %}</div>
 </div>
 {% endblock %}

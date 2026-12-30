@@ -10,13 +10,14 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from django.core.exceptions import PermissionDenied
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from organisations.models import AuditEvent, Membership
+from organisations.models import AuditEvent, Location, Membership, MembershipLocation
+from organisations.permissions import can
 from organisations.tenancy import tenant_context
-from tasks.models import Task, TaskComment, TaskStatus
+from tasks.models import Task, TaskComment, TaskRecurrenceRule, TaskStatus
 
 # The fields a create/edit form may set. Status is deliberately absent.
 EDITABLE_FIELDS = (
@@ -52,10 +53,18 @@ def _audit_value(value: Any) -> Any:
     return value
 
 
-def create_task(*, actor: Membership, fields: dict[str, Any]) -> Task:
+def create_task(
+    *,
+    actor: Membership,
+    fields: dict[str, Any],
+    recurrence_rule: TaskRecurrenceRule | None = None,
+) -> Task:
     with tenant_context(actor.organisation):
         task = Task.objects.create(
-            created_by=actor, **{name: fields[name] for name in EDITABLE_FIELDS}
+            created_by=actor,
+            recurrence_rule=recurrence_rule,
+            occurrence_start=fields["due_at"] if recurrence_rule else None,
+            **{name: fields[name] for name in EDITABLE_FIELDS},
         )
         AuditEvent.objects.create(
             actor=actor,
@@ -65,6 +74,85 @@ def create_task(*, actor: Membership, fields: dict[str, Any]) -> Task:
             changes={name: [None, _audit_value(fields[name])] for name in EDITABLE_FIELDS},
         )
     return task
+
+
+def default_location(membership: Membership) -> Location | None:
+    """Where a self-task belongs: the person's own linked location if they
+    have one, otherwise the organisation's first active location."""
+    with tenant_context(membership.organisation):
+        active = Location.objects.filter(is_active=True)
+        linked = MembershipLocation.objects.filter(membership=membership).values("location_id")
+        return active.filter(id__in=linked).first() or active.first()
+
+
+def _self_task_fields(source: Any, membership: Membership, location: Location, due_at) -> dict:
+    return {
+        "title": source["title"],
+        "description": source["description"],
+        "location": location,
+        "assignee_membership": membership,
+        "assignee_shift": None,
+        "assignee_location": False,
+        "shift_date": None,
+        "due_at": due_at,
+        "photo_required": source["photo_required"],
+        "reminder_lead_min": source["reminder_lead_min"],
+    }
+
+
+def create_self_task(
+    *, actor: Membership, data: dict[str, Any], location: Location, rule: dict[str, Any] | None
+) -> Task:
+    """F1.7: a task for `actor`, plus its repeat rule when `rule` is given.
+    The first task is always the day they chose; the scheduled job adds the
+    rest (tasks/generator.py)."""
+    fields = _self_task_fields(data, actor, location, data["due_at"])
+    with tenant_context(actor.organisation), transaction.atomic():
+        recurrence_rule = None
+        if rule is not None:
+            recurrence_rule = TaskRecurrenceRule.objects.create(
+                created_by=actor,
+                title=data["title"],
+                description=data["description"],
+                photo_required=data["photo_required"],
+                reminder_lead_min=data["reminder_lead_min"],
+                **rule,
+            )
+        return create_task(actor=actor, fields=fields, recurrence_rule=recurrence_rule)
+
+
+def create_occurrence(*, rule: TaskRecurrenceRule, location: Location, due_at: datetime) -> Task:
+    source = {
+        name: getattr(rule, name)
+        for name in ("title", "description", "photo_required", "reminder_lead_min")
+    }
+    fields = _self_task_fields(source, rule.created_by, location, due_at)
+    return create_task(actor=rule.created_by, fields=fields, recurrence_rule=rule)
+
+
+def can_stop_repeating(membership: Membership, task: Task) -> bool:
+    """The person it belongs to, or whoever may cancel the task."""
+    rule = task.recurrence_rule
+    if rule is None or not rule.is_active:
+        return False
+    return rule.created_by_id == membership.id or can(membership, "task.cancel", obj=task)
+
+
+def stop_repeating(*, actor: Membership, task: Task) -> None:
+    """No new tasks after this. Ones already created stay on the list."""
+    if not can_stop_repeating(actor, task):
+        raise PermissionDenied
+    rule = task.recurrence_rule
+    rule.is_active = False
+    with tenant_context(actor.organisation), transaction.atomic():
+        rule.save(update_fields=["is_active", "updated_at"])
+        AuditEvent.objects.create(
+            actor=actor,
+            action="task.stop_repeating",
+            target_type="task_recurrence_rule",
+            target_id=rule.id,
+            changes={"is_active": [True, False]},
+        )
 
 
 def update_task(*, actor: Membership, task: Task, fields: dict[str, Any]) -> Task:

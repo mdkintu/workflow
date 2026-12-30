@@ -193,6 +193,10 @@ class Task(SyncedTenantModel):
                 condition=~models.Q(status=TaskStatus.FLAGGED) | models.Q(flag_kind__isnull=False),
                 name="chk_task_flagged_has_kind",
             ),
+            # Makes tasks/generator.py idempotent (ADR-23).
+            models.UniqueConstraint(
+                fields=["recurrence_rule", "occurrence_start"], name="uniq_task_rule_occurrence"
+            ),
         ]
         indexes = [
             models.Index(
@@ -333,13 +337,13 @@ class TaskComment(SyncedTenantModel):
 
 
 class TaskRecurrenceRuleQuerySet(models.QuerySet):
-    def active(self) -> "TaskRecurrenceRuleQuerySet":
+    def active(self) -> TaskRecurrenceRuleQuerySet:
         return self.filter(is_active=True)
 
 
 class TaskRecurrenceRule(TenantModel):
-    """Template for recurring self-tasks. One rule generates multiple Task
-    occurrences on a schedule (daily, weekly, at shift start)."""
+    """A repeating self-task (F1.7, ADR-23): what to create and when.
+    tasks/generator.py turns it into Task rows for `created_by`."""
 
     DAILY = "daily"
     WEEKLY = "weekly"
@@ -351,8 +355,14 @@ class TaskRecurrenceRule(TenantModel):
         (SHIFT_START, "At shift start"),
     ]
 
+    title = models.CharField(max_length=120)
+    description = models.TextField(max_length=1000, blank=True)
+    photo_required = models.BooleanField(default=False)
+    reminder_lead_min = models.PositiveSmallIntegerField(null=True, blank=True)
     created_by = models.ForeignKey(
-        "organisations.Membership", on_delete=models.PROTECT, related_name="created_recurrence_rules"
+        "organisations.Membership",
+        on_delete=models.PROTECT,
+        related_name="created_recurrence_rules",
     )
     kind = models.CharField(max_length=20, choices=KIND_CHOICES)
     times = models.JSONField(
@@ -368,12 +378,6 @@ class TaskRecurrenceRule(TenantModel):
     objects = TenantScopedManager.from_queryset(TaskRecurrenceRuleQuerySet)()
 
     class Meta(TenantModel.Meta):
-        constraints = [
-            models.UniqueConstraint(
-                fields=["organisation", "created_by", "starts_on"],
-                name="unique_rule_per_creator_date",
-            ),
-        ]
         indexes = [
             models.Index(
                 fields=["organisation", "is_active", "starts_on"],
