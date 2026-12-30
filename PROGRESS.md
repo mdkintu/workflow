@@ -1,14 +1,11 @@
-# PROGRESS — WorkFlow MVP (as of 2026-10-09)
+# PROGRESS — WorkFlow MVP (as of 2026-12-30)
 
 ## Summary
-- **Done:** all six MVP build features from Prompt 3, one at a time with tests first:
-  1 Auth, 2 Tasks, 3 Recurring checklists, 4 Manager dashboard, 5 Notifications, 6 Offline PWA + sync.
-- **Status:** Feature 6 and the redesign are **finished and deployed to production VPS**.
-- **Checks at handover:**
-  - 422 unit/integration tests pass locally (`make test-local`; 395 also passed in Docker before the redesign).
-  - The 2 Playwright end-to-end tests pass (`make e2e-local`).
-  - ruff is clean and no migrations are missing.
-  - ✅ Full stack tested on VPS (Docker Compose + Caddy + Let's Encrypt HTTPS + PostgreSQL + Redis).
+- **Live:** https://workflow.tergym.com, reinstalled on 2026-12-30. One owner account, no demo data.
+- **Done:** the six MVP features (Auth, Tasks, Recurring checklists, Manager dashboard,
+  Notifications, Offline PWA + sync), the redesign, self-tasks, and the nightly backup script.
+- **Checks:** 461 tests and the 2 end-to-end tests pass. ruff is clean, no migrations are missing.
+- **The big gap:** SMS is still in test mode, so new staff can't receive their PIN codes.
 
 ## Redesign (2026-09-29, after Feature 6)
 - Owner's decisions, recorded as ADR-19 (design system, Google Fonts, dark mode), ADR-20 (Lucide
@@ -17,7 +14,7 @@
 - New: `organisations.MemberActivity` (migration 0003, unsynced), `organisations/activity.py`,
   `notifications/inbox.py` + `/notifications/`, `tasks.services.board_columns`.
 - 422 tests + 2 e2e pass; ruff clean; no missing migrations.
-- Not yet reviewed by the owner. Not yet checked on the full stack (`make up`).
+- Not yet reviewed by the owner.
 
 ## Demo and client work (2026-09-29 to 2026-10-02)
 - **Public demo link:** `scripts/dev-env.sh` takes an optional `TUNNEL_HOST=<host>`, which adds the
@@ -43,42 +40,36 @@
     of MVP scope.
   - Who pays for SMS (Q3); pricing; pilot sites; ownership and roles.
 
-## Production deployment (2026-10-09)
-- **VPS:** Contabo (169.58.30.166)
-- **Domain:** https://workflow.tergym.com (via Namecheap)
-- **Stack:** Docker Compose (web, worker, beat, db, redis) + native Caddy (reverse proxy, HTTPS via Let's Encrypt)
-- **Coexists with:** 3CR trading bot (forwardtest.tergym.com, unchanged, protected with basic auth)
-
-**What's working** ✅
-- Django web server (Gunicorn at 172.18.0.4:8000, proxied via Caddy)
-- PostgreSQL 16 database (Docker)
-- Redis cache (Docker)  
-- Celery worker + Beat (Docker)
-- HTTPS with valid Let's Encrypt cert (native Caddy with existing cert)
-- Login page loads and renders (HTML structure complete)
-- Authentication (PIN entry form, CSRF tokens, session handling all functional)
-- All 5 demo users seedable: managers and staff
-- Offline sync API endpoints ready
-- SMS/WhatsApp notification system (console backend in production)
-
-**What's pending** ⚠️
-- CSS styling: `/static/css/app.css` referenced but not served (Django default doesn't serve static files in production)
-- Static file serving requires one of: (1) WhiteNoise middleware rebuild, (2) Caddy file_server from Docker volume, or (3) Django view-based serving
-
-**Current status:** 🟡 **Fully functional, unstyled.** All backend features work. Frontend needs CSS only.
-- Test with: `make dev` (local dev shows full styling)
-- Or: redeploy with WhiteNoise or add static file serving configuration
-- Demo logins: staff `0700000004`/`4444`, manager `0700000002`/`2222`
+## Production (reinstalled 2026-12-30)
+- **Where:** `/home/workflow` on the Contabo VPS. DNS is in the Namecheap **hosting** account
+  (cPanel, Zone Editor), not on the domain's Advanced DNS page.
+- **How it runs:** Docker Compose for web, worker, beat, db and redis. The server's own Caddy
+  handles HTTPS and forwards to 127.0.0.1:8000. `COMPOSE_FILE` in the server's `.env` turns on
+  `deploy/docker-compose.host-proxy.yml`, which leaves WorkFlow's own Caddy out.
+- **Shares the server with** a trading bot (forwardtest.tergym.com). Leave its Caddy entry alone.
+- **To update it:** the folder is a copy, not a git checkout, so `git pull` doesn't work there. From
+  this folder on the computer:
+  ```bash
+  git archive HEAD | ssh root@workflow.tergym.com 'tar -x -C /home/workflow'
+  ssh root@workflow.tergym.com 'cd /home/workflow && docker compose build web && docker compose up -d --wait web worker beat'
+  ```
+  `REVISION` on the server says which commit is running. Update that too.
+- **Accounts:** no demo logins. `deploy/create-owner.sh` makes the first owner on a new server.
+- **Backups:** `docs/runbook-backup.md`.
+- **History:** the October install, with its data, was removed from the server around 26 October. No
+  backup of it existed. A second DNS record was also sending visitors to the Namecheap hosting.
 
 ## What's left
-1. Review Feature 6 (the user's review gate).
-2. The sync endpoints (`/api/sync/pull`, `push`, `photos`) have cross-organisation tests in
-   `tests/test_sync_*.py`, but none in `tests/tenancy/`, which CLAUDE.md requires. Add them there.
-3. ✅ Feature 6 checked on full stack (Docker, Caddy, HTTPS) — all working.
-4. Before real data: SMS configuration, stronger PINs, data protection legal review, SMS sender ID.
-4. Disk space: 75% used, 229 GB free on 2026-10-02 (it was 99% full). No longer blocking.
-5. Before any real data: real hosting with backups, stronger demo PINs, a legal check on data
-   protection (NFR-S7), and an SMS sender ID (Q15).
+1. Turn on the off-site backups: run `scripts/nightly-backup.sh setup` on the server. Until then
+   there are only database copies on the server itself.
+2. SMS through Africa's Talking, with a sender ID (Q15). Staff can't join until this works.
+3. Cross-organisation tests for the sync endpoints (`/api/sync/pull`, `push`, `photos`) in
+   `tests/tenancy/`, which CLAUDE.md requires. They exist only in `tests/test_sync_*.py`.
+4. Before real data: a legal check on data protection (NFR-S7).
+5. The owner's review of Feature 6, the redesign and self-tasks.
+6. The approved features, one at a time (ADR-24): email notifications, notification settings, the
+   weekly team report and the calendar link.
+7. With the client: target market, pricing, pilot sites and who pays for SMS.
 
 ## Key decisions (the details are in docs/03 ADRs and docs/04)
 - **Conflicts: ADR-04, server-authoritative**, chosen over last-write-wins. Statuses only move
@@ -178,7 +169,7 @@ sync. Settings are in `workflow/settings/{base,dev,prod}`.
 - Dev (db and redis in Docker, Django runs natively): `make dev`, `make dev-seed`.
 - Tests and lint: `make test-local`, `make e2e-local`, `make lint-local`.
 - Full stack in Docker: `make up`, `make test`, `make lint`.
-- Demo login: staff `0700000004` / PIN `4444`, manager `0700000002` / PIN `2222`.
+- Demo login (`make dev-seed`, never on the live site): staff `0700000004` / PIN `4444`, manager `0700000002` / PIN `2222`.
 - Temporary public demo: `bin/cloudflared tunnel --url http://localhost:8000`, then `TUNNEL_HOST=<host> make dev`.
 
 **Features done:**
@@ -190,11 +181,8 @@ sync. Settings are in `workflow/settings/{base,dev,prod}`.
 6. Offline PWA: service worker, Dexie outbox, sync API, online indicator and pending badge.
 7. Redesign (ADR-19/20/21): design system and dark mode, Lucide icons, `/styleguide/`, task board,
    people activity cards, notification bell.
+8. Self-tasks (F1.7, ADR-23): anyone can give themselves a task, once or repeating.
+9. Nightly encrypted backups with a monthly restore test (ADR-25, `scripts/nightly-backup.sh`).
 
-**Next:**
-1. Get Feature 6 and the redesign reviewed.
-2. Add sync-endpoint cross-tenant tests in `tests/tenancy/`.
-3. Check the PWA on the full stack (`make up`, Caddy, HTTPS).
-4. Client meeting: settle the hosting model, then plan the pilot setup.
-
-No other features are planned. Anything new has to be inside the MVP list; otherwise ask first.
+**Next:** see "What's left" above. No features are planned beyond ADR-24. Anything new has to be on
+the MVP list; otherwise ask first.
