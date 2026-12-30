@@ -453,3 +453,23 @@ person was last active, and a notification bell in the header. SMS stays the mai
 
 **Consequences:** One new model and migration. Two new routes (`/notifications/`,
 `/notifications/seen/`) with cross-tenant tests. "Last active" is only as precise as one minute.
+
+---
+
+## ADR-22 — WhiteNoise serves static files in production
+**Status:** Proposed (2026-12-30)
+**Context:** The compose stack's Caddy serves `/static/*` from a volume it shares with `web`. The
+VPS uses a Caddy installed on the host instead, which can't see that volume, so CSS and JS
+returned 404. Without its JS the field app doesn't run, and one missing precached file stops the
+service worker installing.
+**Decision:** Add **WhiteNoise** (`whitenoise==6.12.0`) to the `prod` middleware, straight after
+`SecurityMiddleware`. It serves `STATIC_ROOT`, which the entrypoint already fills with
+`collectstatic`. Dev mode is unchanged (`runserver` serves static files).
+**Alternatives:**
+- Point the host's Caddy at the Docker volume's path: ties the setup to one host's file layout
+  and permissions.
+- A Django view: Django's own static view is not meant for production.
+
+**Consequences:** One new Python dependency and no new environment variables. The bundled
+Caddyfile keeps its `/static/*` route, so a LAN install behaves as before. Photos are not covered:
+they still need a proxy that handles `X-Accel-Redirect`, or `MEDIA_X_ACCEL=false`.

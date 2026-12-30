@@ -6,6 +6,7 @@ ImproperlyConfigured at import time (ADR-18, CLAUDE.md "Host-agnostic").
 """
 
 from workflow.settings.base import *  # noqa: F403
+from workflow.settings.base import MIDDLEWARE as BASE_MIDDLEWARE
 from workflow.settings.base import env
 
 DEBUG = env.bool("DEBUG", default=False)
@@ -49,3 +50,14 @@ CACHES = {
 MEDIA_ROOT = env.str("MEDIA_ROOT", default="/data/media")
 MEDIA_X_ACCEL = env.bool("MEDIA_X_ACCEL", default=True)
 STATIC_ROOT = env.str("STATIC_ROOT", default="/data/static")
+
+# Serve STATIC_ROOT from Django itself, so static files don't depend on the
+# proxy sharing a volume with this container (ADR-22). It must come straight
+# after SecurityMiddleware. The Caddyfile's own /static/ route still wins
+# where it exists.
+_after_security = BASE_MIDDLEWARE.index("django.middleware.security.SecurityMiddleware") + 1
+MIDDLEWARE = [
+    *BASE_MIDDLEWARE[:_after_security],
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    *BASE_MIDDLEWARE[_after_security:],
+]
